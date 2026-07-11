@@ -1,0 +1,44 @@
+# Deploy to Puter
+#
+# Automatically deploys the app to a *.puter.site subdomain on every push
+# to the main branch using the Puter Subdomain Deploy Action.
+#
+# Prerequisites:
+#   1. Create a GitHub secret named PUTER_TOKEN with your Puter auth token
+#      (https://docs.puter.com/tutorials/get-auth-token/)
+#   2. Customize the `subdomain` and `puter_path` values below
+#
+# Reference: https://github.com/HeyPuter/puter-subdomain-deploy-action
+
+name: Deploy to Puter
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Deploy website to Puter
+        uses: HeyPuter/puter-subdomain-deploy-action@v1.0.6
+        with:
+          # ─── Customize these ───
+          subdomain: retrai                      # publishes to retrai.puter.site
+          puter_path: ~/Apps/retrai/deployment/  # where files are stored on Puter
+          source_path: dist                      # Vite build output directory
+          puter_token: ${{ secrets.PUTER_TOKEN }}

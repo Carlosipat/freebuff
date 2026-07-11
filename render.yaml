@@ -1,0 +1,32 @@
+services:
+  # ─── Frontend (React + Vite) ───
+  - type: web
+    name: retrai-frontend
+    env: static
+    rootDir: frontend-react
+    staticPublishPath: dist
+    buildCommand: npm install && npm run build
+    headers:
+      - path: /*
+        name: Cache-Control
+        value: public, max-age=0, must-revalidate
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+  # ─── Backend (Node.js/Express API) ───
+  - type: web
+    name: retrai-backend
+    env: node
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: PORT
+        value: "3001"
+      - key: FRONTEND_URL
+        value: https://retrai-frontend.onrender.com

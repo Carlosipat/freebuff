@@ -1,0 +1,14 @@
+{
+  "name": "retrai-shell-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local companion WebSocket server for Retrai — enables real OS-level shell command execution",
+  "type": "module",
+  "scripts": {
+    "start": "node index.mjs",
+    "start:dev": "node --watch index.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.16.0"
+  }
+}

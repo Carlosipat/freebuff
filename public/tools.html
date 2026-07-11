@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Retrai Tool Reference</title>
+  <style>
+    :root {
+      --bg: #0f0f13;
+      --bg2: #1a1a24;
+      --bg3: #252535;
+      --border: #2a2a3a;
+      --text: #e2e4f0;
+      --text2: #b0b2c4;
+      --text3: #6b6d82;
+      --accent: #6c5ce7;
+      --accent2: #a29bfe;
+      --green: #00b894;
+      --orange: #fdcb6e;
+      --red: #e17055;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 0;
+    }
+    .header {
+      background: linear-gradient(135deg, var(--bg2) 0%, #1a1a30 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 32px 24px;
+      text-align: center;
+    }
+    .header h1 {
+      font-size: 28px;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent2), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .header p {
+      color: var(--text2);
+      margin-top: 8px;
+      font-size: 14px;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .stats {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 32px;
+    }
+    .stat-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 24px;
+      flex: 1;
+      min-width: 120px;
+      text-align: center;
+    }
+    .stat-card .num {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--accent2);
+    }
+    .stat-card .label {
+      font-size: 12px;
+      color: var(--text3);
+      margin-top: 4px;
+    }
+    .search-box {
+      width: 100%;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 16px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      margin-bottom: 24px;
+      transition: border-color 0.2s;
+    }
+    .search-box:focus {
+      border-color: var(--accent);
+    }
+    .search-box::placeholder {
+      color: var(--text3);
+    }
+    .category-section {
+      margin-bottom: 24px;
+    }
+    .category-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text3);
+      padding: 8px 0;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tool-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 8px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .tool-card:hover {
+      border-color: var(--accent);
+      background: var(--bg3);
+    }
+    .tool-card.hidden {
+      display: none;
+    }
+    .tool-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .tool-name {
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--accent2);
+      background: rgba(108, 92, 231, 0.1);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .tool-category {
+      font-size: 11px;
+      color: var(--text3);
+      background: var(--bg3);
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .tool-desc {
+      font-size: 13px;
+      color: var(--text2);
+      margin: 8px 0 0 0;
+      line-height: 1.5;
+    }
+    .tool-details {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: none;
+    }
+    .tool-card.expanded .tool-details {
+      display: block;
+    }
+    .tool-details h4 {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text3);
+      margin-bottom: 8px;
+    }
+    .param-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .param-table th {
+      text-align: left;
+      color: var(--text3);
+      font-weight: 600;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+    }
+    .param-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text2);
+    }
+    .param-table .param-name {
+      font-family: monospace;
+      color: var(--green);
+      font-weight: 500;
+    }
+    .param-table .param-req {
+      color: var(--orange);
+      font-size: 10px;
+    }
+    .param-table .param-type {
+      color: var(--text3);
+      font-size: 11px;
+    }
+    .example {
+      background: var(--bg3);
+      border-radius: 6px;
+      padding: 12px;
+      margin-top: 8px;
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--text2);
+      overflow-x: auto;
+      white-space: pre-wrap;
+    }
+    .expand-icon {
+      color: var(--text3);
+      font-size: 10px;
+      transition: transform 0.2s;
+    }
+    .tool-card.expanded .expand-icon {
+      transform: rotate(90deg);
+    }
+    .footer {
+      text-align: center;
+      padding: 24px;
+      color: var(--text3);
+      font-size: 12px;
+      border-top: 1px solid var(--border);
+      margin-top: 32px;
+    }
+    @media (max-width: 600px) {
+      .container { padding: 12px; }
+      .header { padding: 20px 16px; }
+      .header h1 { font-size: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🔧 Retrai Tool Reference</h1>
+    <p>Complete documentation of all Puter-powered tools available to the AI</p>
+  </div>
+
+  <div class="container">
+    <div class="stats" id="stats">
+      <div class="stat-card">
+        <div class="num" id="total-tools">0</div>
+        <div class="label">Total Tools</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" id="total-categories">0</div>
+        <div class="label">Categories</div>
+      </div>
+      <div class="stat-card">
+        <div class="num">🧰</div>
+        <div class="label">Puter-Powered</div>
+      </div>
+    </div>
+
+    <input type="text" class="search-box" id="search" placeholder="Search tools by name, category, or description..." />
+
+    <div id="tool-list"></div>
+    <div class="footer">
+      Powered by Retrai · Puter.js SDK · Updated June 2026
+    </div>
+  </div>
+
+  <script>
+    // ─── Tool Definitions ───
+    const TOOLS = [
+      // ── Filesystem ──
+      { name: 'file_read', category: 'filesystem', desc: 'Read files from Puter FS or local machine. Auto-converts images (OCR), PDFs, DOCX, ZIP archives to readable text.', params: [
+        { name: 'path', type: 'string', required: true, desc: 'Path to the file relative to your Puter drive root' },
+        { name: 'source', type: 'string', enum: ['puter', 'local'], desc: 'Filesystem source (default: puter)' },
+        { name: 'autoConvert', type: 'boolean', desc: 'Auto-convert images/PDFs/DOCX/ZIP to text (default: true)' },
+      ]},
+      { name: 'file_write', category: 'filesystem', desc: 'Write text content to a file on Puter FS. Creates parent directories automatically. Overwrites existing files.', params: [
+        { name: 'path', type: 'string', required: true, desc: 'Path where to write the file' },
+        { name: 'content', type: 'string', required: true, desc: 'Content to write to the file' },
+      ]},
+      { name: 'file_edit', category: 'filesystem', desc: 'Make precise surgical edits: insert, replace, or delete text at exact locations. Returns a unified diff preview. Use dryRun=true to preview without applying.', params: [
+        { name: 'path', type: 'string', required: true, desc: 'Path to the file' },
+        { name: 'operation', type: 'string', required: true, enum: ['str_replace', 'insert', 'delete'], desc: 'Edit operation' },
+        { name: 'oldString', type: 'string', desc: '(str_replace) Exact text to find and replace' },
+        { name: 'newString', type: 'string', desc: 'Replacement/insertion text' },
+        { name: 'dryRun', type: 'boolean', desc: 'Preview diff without writing' },
+      ]},
+      { name: 'file_list', category: 'filesystem', desc: 'List files and directories in a directory. Supports Puter FS and local machine.', params: [
+        { name: 'path', type: 'string', required: true, desc: 'Directory path to list' },
+        { name: 'source', type: 'string', enum: ['puter', 'local'], desc: 'Filesystem source' },
+      ]},
+      { name: 'file_mkdir', category: 'filesystem', desc: 'Create directories with dedupeName and createMissingParents options.', params: [
+        { name: 'path', type: 'string', required: true, desc: 'Directory path to create' },
+      ]},
+      { name: 'file_rename', category: 'filesystem', desc: 'Rename files and directories on Puter FS.', params: [
+        { name: 'path', type: 'string', required: true, desc: 'Current path' },
+        { name: 'newName', type: 'string', required: true, desc: 'New name' },
+      ]},
+      { name: 'file_copy', category: 'filesystem', desc: 'Copy files/directories with overwrite, dedupeName, and newName options.', params: [
+        { name: 'source', type: 'string', required: true, desc: 'Source path' },
+        { name: 'destination', type: 'string', required: true, desc: 'Destination path' },
+      ]},
+      { name: 'file_move', category: 'filesystem', desc: 'Move files/directories with overwrite and dedupeName options.', params: [
+        { name: 'source', type: 'string', required: true, desc: 'Source path' },
+        { name: 'destination', type: 'string', required: true, desc: 'Destination path' },
+      ]},
+      { name: 'file_stat', category: 'filesystem', desc: 'Get file/directory metadata: size, type, creation/modification dates.', params: [
+        { name: 'path', type: 'string', required: true, desc: 'Path to the file or directory' },
+      ]},
+      { name: 'file_delete', category: 'filesystem', desc: 'Delete files/directories with recursive and descendantsOnly options.', params: [
+        { name: 'path', type: 'string', required: true, desc: 'Path to delete' },
+        { name: 'recursive', type: 'boolean', desc: 'Delete recursively' },
+      ]},
+      { name: 'file_get_read_url', category: 'filesystem', desc: 'Generate a time-limited public read URL for a file on Puter FS.', params: [
+        { name: 'path', type: 'string', required: true, desc: 'Path to the file' },
+      ]},
+      { name: 'file_upload', category: 'filesystem', desc: 'Upload a file to Puter FS with auto-detected MIME type.', params: [
+        { name: 'path', type: 'string', required: true, desc: 'Destination path' },
+        { name: 'file', type: 'blob', required: true, desc: 'File to upload' },
+      ]},
+      { name: 'file_zip', category: 'filesystem', desc: 'Create ZIP archives from multiple files on Puter FS using JSZip.', params: [
+        { name: 'files', type: 'array', required: true, desc: 'Files to include in the archive' },
+        { name: 'outputPath', type: 'string', required: true, desc: 'Output ZIP path' },
+      ]},
+      { name: 'file_unzip', category: 'filesystem', desc: 'Extract ZIP archives to a target directory on Puter FS. Supports includePatterns, overwrite, and preserveStructure.', params: [
+        { name: 'source', type: 'string', required: true, desc: 'ZIP file path' },
+        { name: 'targetDir', type: 'string', required: true, desc: 'Target directory' },
+      ]},
+      { name: 'file_glob', category: 'filesystem', desc: 'Find files by glob pattern. Walks directories and returns matching paths. Supports *, **, ?, [abc], {a,b}. Auto-ignores node_modules/, .git/, dist/.', params: [
+        { name: 'pattern', type: 'string', required: true, desc: 'Glob pattern (e.g., "**/*.ts")' },
+        { name: 'root', type: 'string', desc: 'Root directory (default: ".")' },
+      ]},
+      { name: 'code_search', category: 'filesystem', desc: 'Search for text across files. Like grep with regex support. Narrow by file pattern. Returns lines with numbers and context.', params: [
+        { name: 'pattern', type: 'string', required: true, desc: 'Text/regex pattern to search for' },
+        { name: 'filePattern', type: 'string', desc: 'Optional glob to narrow file scope' },
+        { name: 'caseInsensitive', type: 'boolean', desc: 'Case insensitive search' },
+      ]},
+      { name: 'file_picker', category: 'filesystem', desc: 'Fuzzy file finder: describe what you\'re looking for and it finds the most relevant files by matching names, symbols, and content.', params: [
+        { name: 'prompt', type: 'string', required: true, desc: 'Description of what to find' },
+      ]},
+      { name: 'pdf_read', category: 'filesystem', desc: 'Extract text from PDF files using pdf.js. Supports summary and full modes.', params: [
+        { name: 'path', type: 'string', desc: 'Path to PDF in Puter FS' },
+      ]},
+      { name: 'docx_read', category: 'filesystem', desc: 'Extract text from Word (.docx) files using mammoth.js.', params: [
+        { name: 'path', type: 'string', required: true, desc: 'Path to .docx file in Puter FS' },
+      ]},
+      { name: 'zip_extract', category: 'filesystem', desc: 'Inspect ZIP archives and extract individual files. Lists contents or extracts a specific file.', params: [
+        { name: 'path', type: 'string', required: true, desc: 'Path to ZIP file' },
+        { name: 'extractPath', type: 'string', desc: 'Specific file to extract from archive' },
+      ]},
+      // ── Search ──
+      { name: 'web_search', category: 'search', desc: 'Search the web for up-to-date information. Returns summarized search results.', params: [
+        { name: 'query', type: 'string', required: true, desc: 'Search query' },
+      ]},
+      { name: 'researcher_web', category: 'search', desc: 'Deep web research: visits pages, extracts and summarizes content from multiple sources.', params: [
+        { name: 'query', type: 'string', required: true, desc: 'Research topic/question' },
+      ]},
+      { name: 'read_url', category: 'search', desc: 'Fetch and extract readable content from any URL. Strips navigation, ads, and boilerplate.', params: [
+        { name: 'url', type: 'string', required: true, desc: 'URL to fetch' },
+      ]},
+      { name: 'latest_news', category: 'search', desc: 'Get breaking news and current events. Returns headlines with summaries.', params: [
+        { name: 'topic', type: 'string', desc: 'Optional topic to filter news' },
+      ]},
+      { name: 'dns_lookup', category: 'search', desc: 'DNS record lookups. Supports A, AAAA, MX, NS, TXT, CNAME, SOA, SRV, and more.', params: [
+        { name: 'hostname', type: 'string', required: true, desc: 'Domain or IP address' },
+        { name: 'type', type: 'string', enum: ['A', 'AAAA', 'MX', 'NS', 'TXT', 'CNAME', 'SOA', 'SRV', 'ANY'], desc: 'Record type (default: A)' },
+      ]},
+      { name: 'whois_lookup', category: 'search', desc: 'WHOIS domain registration lookup. Returns registrar, dates, name servers, and contacts.', params: [
+        { name: 'domain', type: 'string', required: true, desc: 'Domain or IP address' },
+      ]},
+      // ── AI Services ──
+      { name: 'ocr', category: 'ai', desc: 'Extract text from images using Puter AI OCR.', params: [
+        { name: 'image', type: 'string', required: true, desc: 'Image data URL or Puter FS path' },
+      ]},
+      { name: 'image_generation', category: 'ai', desc: 'Generate images from text descriptions.', params: [
+        { name: 'prompt', type: 'string', required: true, desc: 'Text description of the image' },
+      ]},
+      // ── Memory ──
+      { name: 'memory_save', category: 'memory', desc: 'Save information to AI persistent memory. Auto-saved context that persists across sessions.', params: [
+        { name: 'content', type: 'string', required: true, desc: 'Content to remember' },
+        { name: 'key', type: 'string', desc: 'Optional memory key for retrieval' },
+      ]},
+      { name: 'memory_read', category: 'memory', desc: 'Read information from AI persistent memory.', params: [
+        { name: 'key', type: 'string', desc: 'Optional key to read (reads all if omitted)' },
+      ]},
+      // ── Execution ──
+      { name: 'code_execution', category: 'execution', desc: 'Execute JS/TS/Python/HTML code in a sandboxed environment. Returns output, errors, and duration.', params: [
+        { name: 'code', type: 'string', required: true, desc: 'Code to execute' },
+        { name: 'language', type: 'string', required: true, enum: ['javascript', 'typescript', 'python', 'html'], desc: 'Programming language' },
+      ]},
+      { name: 'shell_execution', category: 'execution', desc: 'Execute real OS shell commands (git, npm, node, python, etc.). Requires companion shell server.', params: [
+        { name: 'command', type: 'string', required: true, desc: 'Shell command to execute' },
+        { name: 'cwd', type: 'string', desc: 'Working directory' },
+        { name: 'timeout', type: 'number', desc: 'Timeout in ms' },
+      ]},
+      { name: 'browser_use', category: 'execution', desc: 'Control a real web browser: navigate, click, type, extract, screenshot, scroll. Uses Playwright locally.', params: [
+        { name: 'action', type: 'string', required: true, enum: ['navigate', 'click', 'type', 'extract', 'screenshot', 'scroll', 'wait'], desc: 'Browser action' },
+        { name: 'url', type: 'string', desc: 'URL for navigate action' },
+      ]},
+      // ── Workers ──
+      { name: 'worker_exec', category: 'workers', desc: 'Call a deployed serverless worker endpoint with user auth context.', params: [
+        { name: 'url', type: 'string', required: true, desc: 'Worker endpoint URL' },
+        { name: 'method', type: 'string', enum: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD'], desc: 'HTTP method (default: GET)' },
+        { name: 'headers', type: 'object', desc: 'Request headers' },
+        { name: 'body', type: 'string', desc: 'Request body' },
+      ]},
+      // ── Hosting ──
+      { name: 'hosting', category: 'hosting', desc: 'Deploy and manage static sites on Puter hosting ([name].puter.site). Create, list, get, update, delete operations.', params: [
+        { name: 'action', type: 'string', required: true, enum: ['create', 'list', 'get', 'update', 'delete'], desc: 'Hosting operation' },
+        { name: 'subdomain', type: 'string', desc: 'Subdomain name (e.g., "my-app")' },
+        { name: 'path', type: 'string', desc: 'Directory path on Puter FS to deploy' },
+      ]},
+      // ── Visualization ──
+      { name: 'create_chart', category: 'visualization', desc: 'Render data visualizations: bar, line, pie, doughnut, radar, polarArea, scatter. Uses Chart.js.', params: [
+        { name: 'type', type: 'string', enum: ['bar', 'line', 'pie', 'doughnut', 'radar', 'polarArea', 'scatter'], desc: 'Chart type' },
+        { name: 'labels', type: 'json', desc: 'JSON array of labels' },
+        { name: 'datasets', type: 'json', desc: 'JSON array of dataset objects' },
+      ]},
+      { name: 'create_window', category: 'visualization', desc: 'Create a Puter OS window with HTML content, URL, or custom layout.', params: [
+        { name: 'title', type: 'string', desc: 'Window title' },
+        { name: 'html', type: 'string', desc: 'HTML content for the window' },
+      ]},
+      // ── UI ──
+      { name: 'ui_alert', category: 'ui', desc: 'Show a modal alert dialog to the user in the Puter desktop interface. Requires acknowledgment.', params: [
+        { name: 'message', type: 'string', required: true, desc: 'Alert message' },
+        { name: 'title', type: 'string', desc: 'Dialog title (default: Retrai)' },
+      ]},
+      { name: 'ui_notify', category: 'ui', desc: 'Show a temporary notification toast. Supports info, success, warning, error types. Auto-dismisses.', params: [
+        { name: 'message', type: 'string', required: true, desc: 'Notification message' },
+        { name: 'type', type: 'string', enum: ['info', 'success', 'warning', 'error'], desc: 'Notification type' },
+      ]},
+      { name: 'ui_prompt', category: 'ui', desc: 'Show a prompt dialog to collect user text input. Returns the user\'s response.', params: [
+        { name: 'message', type: 'string', required: true, desc: 'Prompt question' },
+        { name: 'default_value', type: 'string', desc: 'Default pre-filled value' },
+      ]},
+      // ── Planning ──
+      { name: 'enter_plan_mode', category: 'plan', desc: 'Enter plan mode: analyze the request, create a step-by-step plan inside <plan> tags, wait for approval.', params: [
+        { name: 'title', type: 'string', required: true, desc: 'Plan title' },
+      ]},
+      { name: 'exit_plan_mode', category: 'plan', desc: 'Exit plan mode and restore normal tool execution.', params: [
+        { name: 'summary', type: 'string', desc: 'Summary of what was planned' },
+      ]},
+      // ── Coordination ──
+      { name: 'enter_coordinator_mode', category: 'coordination', desc: 'Enter coordinator mode to delegate tasks to specialized sub-agents.', params: [
+        { name: 'task', type: 'string', required: true, desc: 'Task description' },
+      ]},
+      { name: 'exit_coordinator_mode', category: 'coordination', desc: 'Exit coordinator mode and return to direct execution.' },
+      { name: 'spawn_agents', category: 'coordination', desc: 'Spawn sub-agents to work in parallel on complex tasks.' },
+      // ── Tools ──
+      { name: 'tool_installer', category: 'admin', desc: 'Install and manage third-party tools and packages (npm, pip, apt, etc.).' },
+    ];
+
+    // ─── Render ───
+    function renderTools(tools, search = '') {
+      const container = document.getElementById('tool-list');
+      const searchLower = search.toLowerCase();
+
+      const filtered = search
+        ? tools.filter(t =>
+            t.name.toLowerCase().includes(searchLower) ||
+            (t.category || '').toLowerCase().includes(searchLower) ||
+            t.desc.toLowerCase().includes(searchLower)
+          )
+        : tools;
+
+      const categories = {};
+      for (const tool of filtered) {
+        const cat = tool.category || 'other';
+        if (!categories[cat]) categories[cat] = [];
+        categories[cat].push(tool);
+      }
+
+      let html = '';
+      for (const [cat, catTools] of Object.entries(categories)) {
+        html += `<div class="category-section"><div class="category-title">${cat} (${catTools.length})</div>`;
+        for (const tool of catTools) {
+          html += `
+            <div class="tool-card" onclick="this.classList.toggle('expanded')">
+              <div class="tool-header">
+                <span class="tool-name">${tool.name}</span>
+                <span class="tool-category">${tool.category}</span>
+                <span class="expand-icon">▸</span>
+              </div>
+              <p class="tool-desc">${tool.desc}</p>
+              <div class="tool-details">
+                <h4>Parameters</h4>
+                <table class="param-table">
+                  <thead><tr><th>Name</th><th>Type</th><th>Description</th></tr></thead>
+                  <tbody>
+                    ${(tool.params || []).map(p => `
+                      <tr>
+                        <td class="param-name">${p.name}${p.required ? ' <span class="param-req">*</span>' : ''}</td>
+                        <td class="param-type">${p.type}${p.enum ? ' (' + p.enum.join(', ') + ')' : ''}</td>
+                        <td>${p.desc}</td>
+                      </tr>
+                    `).join('')}
+                    ${(!tool.params || tool.params.length === 0) ? '<tr><td colspan="3" style="color:var(--text3);font-style:italic;">No parameters</td></tr>' : ''}
+                  </tbody>
+                </table>
+              </div>
+            </div>`;
+        }
+        html += '</div>';
+      }
+
+      if (filtered.length === 0) {
+        html = '<p style="text-align:center;color:var(--text3);padding:40px;">No tools match your search.</p>';
+      }
+
+      container.innerHTML = html;
+
+      // Update stats
+      document.getElementById('total-tools').textContent = tools.length;
+      document.getElementById('total-categories').textContent = Object.keys(categories).length;
+    }
+
+    // ─── Init ───
+    renderTools(TOOLS);
+    document.getElementById('search').addEventListener('input', (e) => {
+      renderTools(TOOLS, e.target.value);
+    });
+  </script>
+</body>
+</html>

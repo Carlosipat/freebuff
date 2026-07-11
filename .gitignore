@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# TypeScript build info
+tsconfig.tsbuildinfo
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+nul
+
+# Logs
+*.log
+
+# Test artifacts
+test-results/
+playwright-report/
+
+# Backup / legacy
+*.zip
+*.tar.gz
+*.bak
+
+# Built artefacts
+dist/
+.puter-token
+edit_personality.mjs
+fix-quotes.js
+fix_getSessionUsage.mjs
