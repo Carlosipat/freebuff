@@ -29,8 +29,7 @@ import { detectCredentials, resetCredentialNotifications } from '@/utils/credent
 import { extractCodeBlocks } from '@/services/artifactService';
 import { guessFilenameFromCode } from '@/utils/helpers';
 import { saveHackEntry, loadHackHistory, clearHackHistory } from '@/services/hackHistoryService';
-import { HackProxyBar } from '@/components/chat/HackProxyBar';
-import { PuterResourceBar } from '@/components/chat/PuterResourceBar';
+
 import { setHackingMode } from '@/services/hackProxyService';
 import { registerHackingSession } from '@/services/chatService';
 import { SkillBadgeGroup } from './SkillBadge';
@@ -1092,6 +1091,7 @@ export function ChatView() {
       }
       setSessionId(sid);
       chatService.setCurrentSessionId(sid);
+      setInput('');
       setChatLoading(true);
       const msgs = await chatService.loadSession(sid);
       setMessages(msgs);
@@ -1104,6 +1104,7 @@ export function ChatView() {
       const sid = e.detail.sessionId;
       setSessionId(sid);
       chatService.setCurrentSessionId(sid);
+      setInput('');
       setShowWelcome(true);
       setMessages([]);
       setStreamingContent('');
@@ -2150,7 +2151,6 @@ export function ChatView() {
       )}
 
       {/* Puter Resource Bar */}
-      <PuterResourceBar />
 
       {/* Input Area */}
       <InputBar
@@ -2181,11 +2181,6 @@ export function ChatView() {
         onSelectModel={(modelId) => { setSelectedModel(modelId); setShowModelDropdown(false); }}
         modelSelectorGroups={hackingMode ? getUncensoredModelSelectorGroups() : getModelSelectorGroups()}
         incognitoOn={incognitoOn}
-        proxyBar={
-          <HackProxyBar
-            hackingMode={hackingMode}
-          />
-        }
         hackingMode={hackingMode}
         onToggleHacking={() => {
           const next = !hackingMode;

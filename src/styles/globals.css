@@ -946,9 +946,9 @@
   .settings-sections {
     gap: 8px !important;
   }
-  /* Bottom nav spacer — use dvh-aware full height */
+  /* Input area bottom spacing (no bottom nav) */
   #input-area {
-    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px) + 56px) !important;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
   }
   /* Use dvh for full-screen views on mobile */
   #app {
@@ -1035,3 +1035,6 @@
     padding: 0 32px;
   }
 }
+
+/* Global app shell */
+#app { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }

@@ -7,6 +7,7 @@
  */
 
 import { useState, useRef, useCallback, useEffect } from 'react';
+import { IconChevronDown } from '@/components/Icons';
 import type { ModelEntry } from '@/types/models';
 import { PROVIDER_META } from '@/types/models';
 
@@ -113,29 +114,16 @@ export function ModelSelector({ selectedModel, onSelectModel, groups }: ModelSel
   return (
     <div className="relative">        {/* Pinned pill when a manual model is selected */}
       {!isAuto && selectedEntry ? (
-        <div className="inline-flex items-stretch gap-1.5 px-2 py-1 rounded-[6px] text-[11px] font-mono font-medium bg-indigo-950/40 border border-indigo-800/40 text-indigo-300">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="shrink-0">{getModelIcon(selectedEntry)}</span>
-            <div className="flex flex-col min-w-0 leading-tight">
-              <div className="flex items-center gap-1.5">
-                <span className="truncate font-semibold">{truncateName(selectedEntry.name)}</span>
-                <ProviderBadge model={selectedEntry} alpha="20" />
-              </div>
-              {selectedEntry.pricing && (
-                <span className="text-[10px] text-indigo-400/70 font-normal truncate">{selectedEntry.pricing}</span>
-              )}
-            </div>
-          </div>
-          <button
-            onClick={handleClear}
-            className="self-center w-3.5 h-3.5 rounded-[3px] flex items-center justify-center hover:bg-indigo-800/40 transition-colors shrink-0"
-            title="Reset to Auto"
-          >
-            <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+        <button
+          ref={buttonRef}
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-[11px] font-medium border border-border bg-bg-3 hover:bg-bg-4 hover:text-text hover:border-border2 transition-all cursor-pointer"
+          onClick={() => setIsOpen(prev => !prev)}
+          title="Select model"
+        >
+          <span className="shrink-0">{getModelIcon(selectedEntry)}</span>
+          <span className="truncate">{truncateName(selectedEntry.name, 20)}</span>
+          <IconChevronDown className="w-3 h-3" />
+        </button>
       ) : (
         <button
           ref={buttonRef}

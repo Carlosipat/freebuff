@@ -44,13 +44,92 @@ export function SettingsView() {
   const validSections = ['general', 'account', 'privacy', 'billing', 'capabilities', 'mcp', 'puter', 'shortcuts'] as const;
   type SectionType = typeof validSections[number] | null;
   const rawSection = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('retrai-settings-section') : null;
-  const initialSection: SectionType = rawSection && (validSections as readonly string[]).includes(rawSection) ? rawSection as SectionType : 'general';
+  const hashSection = typeof window !== 'undefined' ? window.location.hash.match(/^#\/settings\/(.+)$/)?.[1] : null;
+  const initialSection: SectionType = (rawSection && (validSections as readonly string[]).includes(rawSection) ? rawSection : hashSection && (validSections as readonly string[]).includes(hashSection) ? hashSection : null) as SectionType;
   const [openSection, setOpenSection] = useState<SectionType>(initialSection);
+  const profileDirty = useMemo(() => (
+    displayName !== (settings.displayName || getDisplayName()) ||
+    nickname !== (settings.nickname || '') ||
+    bio !== (settings.bio || '') ||
+    birthdate !== (settings.birthdate || '') ||
+    instructions !== (settings.instructions || '') ||
+    customPersona !== (settings.customPersona || '') ||
+    selectedInterests.join('\u0000') !== (settings.interests || []).join('\u0000')
+  ), [displayName, nickname, bio, birthdate, instructions, customPersona, selectedInterests, settings]);
 
-  // Clear the session storage flag after reading it
+  function sectionTitle(s: SectionType): string {
+    switch (s) {
+      case 'general': return 'General';
+      case 'account': return 'Profile';
+      case 'privacy': return 'Privacy';
+      case 'billing': return 'Billing';
+      case 'capabilities': return 'Capabilities';
+      case 'mcp': return 'MCP Servers';
+      case 'puter': return 'Puter Resources';
+      case 'shortcuts': return 'Shortcuts';
+      default: return 'Settings';
+    }
+  }
+
+  function resetProfileDraft() {
+    setDisplayName(settings.displayName || getDisplayName());
+    setNickname(settings.nickname || '');
+    setBio(settings.bio || '');
+    setBirthdate(settings.birthdate || '');
+    setInstructions(settings.instructions || '');
+    setCustomPersona(settings.customPersona || '');
+    setSelectedInterests(settings.interests || []);
+  }
+
+  function openSettingsSection(id: string) {
+    setOpenSection(id as SectionType);
+    setSettingsSearch('');
+    try { window.history.pushState(null, '', `#/settings/${id}`); } catch { /* ignore */ }
+  }
+
+  function handleSettingsBack() {
+    if (profileDirty && !window.confirm('Discard unsaved changes?')) return;
+    resetProfileDraft();
+    setOpenSection(null);
+    try { window.history.replaceState(null, '', '#/settings'); } catch { /* ignore */ }
+  }
+
+  async function handleSettingsSave() {
+    if (await handleSaveProfile()) {
+      actions.showToast('Saved', 'success');
+    }
+  }
+
+  // Browser back support for drill-down screens
+  useEffect(() => {
+    const onPop = () => {
+      const m = window.location.hash.match(/^#\/settings\/(.+)$/);
+      const next = m && (validSections as readonly string[]).includes(m[1]) ? (m[1] as SectionType) : null;
+      if (next === null) {
+        if (profileDirty && !window.confirm('Discard unsaved changes?')) {
+          // Stay on the section the user backed out of
+          if (openSection) {
+            try { window.history.pushState(null, '', `#/settings/${openSection}`); } catch { /* ignore */ }
+          }
+          return;
+        }
+        resetProfileDraft();
+      }
+      setOpenSection(next);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings, openSection, profileDirty]);
+
+  // Clear the session storage flag after reading it, and keep the URL in sync
+  // with a deep-linked section so browser back returns to the list.
   useEffect(() => {
     if (typeof sessionStorage !== 'undefined') {
       sessionStorage.removeItem('retrai-settings-section');
+    }
+    if (initialSection) {
+      try { window.history.replaceState(null, '', `#/settings/${initialSection}`); } catch { /* ignore */ }
     }
   }, []);
   const [mcpServers, setMcpServers] = useState<McpServerStatus[]>([]);
@@ -148,27 +227,7 @@ export function SettingsView() {
     }
   }
 
-  async function handleClearAllMemories() {
-    try {
-      const { clearMemories } = await import('@/services/memoryService');
-      await clearMemories();
-      setMemories([]);
-      setEditedMemory('');
-      actions.showToast('Memory cleared', 'success');
-    } catch {
-      actions.showToast('Failed to clear memory', 'error');
-    }
-  }
-
-  async function handleSaveProfile() {
-    actions.saveSetting('displayName', displayName);
-    actions.saveSetting('nickname', nickname);
-    actions.saveSetting('instructions', instructions);
-    actions.saveSetting('customPersona', customPersona);
-    actions.saveSetting('bio', bio);
-    if (birthdate) actions.saveSetting('birthdate', birthdate);
-    if (selectedInterests.length > 0) actions.saveSetting('interests', selectedInterests);
-
+  async function handleSaveProfile(): Promise<boolean> {
     try {
       await actions.saveUserProfileInfo({
         name: displayName,
@@ -180,12 +239,22 @@ export function SettingsView() {
       });
     } catch {
       actions.showToast('Failed to save structured profile info', 'error');
-      return;
+      // Keep the draft dirty so the user can retry/back without losing input
+      return false;
     }
+
+    actions.saveSetting('displayName', displayName);
+    actions.saveSetting('nickname', nickname);
+    actions.saveSetting('instructions', instructions);
+    actions.saveSetting('customPersona', customPersona);
+    actions.saveSetting('bio', bio);
+    // Save cleared values too, otherwise emptying a field never persists
+    actions.saveSetting('birthdate', birthdate);
+    actions.saveSetting('interests', selectedInterests);
 
     // Update memory with profile info
     handleSaveProfileToMemory();
-    actions.showToast('Settings saved', 'success');
+    return true;
   }
 
   async function handleAvatarFileSelected(file: File) {
@@ -492,8 +561,6 @@ export function SettingsView() {
     return matches;
   }, [isSearchActive, searchLower]);
 
-  const settingsContainerRef = useRef<HTMLDivElement>(null);
-
   // Scroll to the first matching row when search changes
   useEffect(() => {
     if (!isSearchActive || rowMatches.size === 0) return;
@@ -510,19 +577,6 @@ export function SettingsView() {
 
   const initials = displayName.charAt(0).toUpperCase() || '?';
 
-  /** Animated expand/collapse wrapper for settings section content */
-  function CollapsibleContent({ open, children }: { open: boolean; children: React.ReactNode }) {
-    return (
-      <div
-        className={`overflow-hidden transition-all duration-300 ease-[cubic-bezier(.4,0,.2,1)] ${
-          open ? 'max-h-[3000px] opacity-100' : 'max-h-0 opacity-0'
-        }`}
-      >
-        {children}
-      </div>
-    );
-  }
-
   return (
     <div className="view active flex-1 overflow-hidden flex flex-col" id="settings-view">
       <style>{`
@@ -532,6 +586,11 @@ export function SettingsView() {
           border-radius: 8px;
           transition: box-shadow 0.2s, background 0.2s;
         }
+        @keyframes settingsSlideIn {
+          from { transform: translateX(100%); opacity: 0; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+        .settings-slide-in { animation: settingsSlideIn 200ms ease-out; }
       `}</style>
       <div className="p-8 overflow-y-auto flex-1 min-h-0" style={{ maxWidth: '720px' }}>
         <div className="view-header flex items-center justify-between mb-4">
@@ -541,6 +600,7 @@ export function SettingsView() {
           </div>
         </div>
 
+        {openSection === null && (<>
         {/* Search bar */}
         <div className="relative mb-5">
           <div className="absolute left-3 top-1/2 -translate-y-1/2 text-text3 pointer-events-none">
@@ -584,23 +644,106 @@ export function SettingsView() {
             </button>
           </div>
         )}
+        </>)}
 
-        <div className="settings-sections flex flex-col gap-3">
-          {sectionMatches.general && (
-          <div className="bg-bg-2 border border-border rounded-[12px] overflow-hidden">
+        {openSection === null ? (
+          <div className="max-w-[640px] mx-auto w-full">
+            {/* Profile card */}
+            <div className="bg-bg-2 border border-border rounded-[16px] p-4 flex items-center gap-3 mb-6">
+              <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-white font-bold text-[18px] flex-shrink-0">
+                {initials}
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="text-[15px] font-semibold text-text truncate">{displayName || 'User'}</div>
+                <div className="text-[12px] text-text3">Free Plan</div>
+              </div>
+            </div>
+
+            {/* Account group */}
+            <div className="text-[11px] font-semibold text-text3 uppercase tracking-wider mb-2">Account</div>
+            <div className="flex flex-col gap-2 mb-6">
+              {([
+                { id: 'account', label: 'Profile', icon: '👤' },
+                { id: 'billing', label: 'Billing', icon: '💳' },
+                { id: 'privacy', label: 'Privacy', icon: '🔒' },
+              ] as const).filter((row) => !isSearchActive || sectionMatches[row.id]).map((row) => (
+                <button
+                  key={row.id}
+                  onClick={() => openSettingsSection(row.id)}
+                  className="w-full flex items-center gap-3 px-4 rounded-[12px] bg-bg-2 border border-border text-left transition-all active:scale-[0.99] hover:bg-bg-3"
+                  style={{ minHeight: '56px' }}
+                >
+                  <span className="text-[18px]">{row.icon}</span>
+                  <span className="flex-1 text-[14px] font-medium text-text">{row.label}</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="text-text3">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m9 18 6-6-6-6" />
+                  </svg>
+                </button>
+              ))}
+            </div>
+
+            {/* App group */}
+            <div className="text-[11px] font-semibold text-text3 uppercase tracking-wider mb-2">App</div>
+            <div className="flex flex-col gap-2">
+              {([
+                { id: 'general', label: 'General', icon: '⚙️' },
+                { id: 'capabilities', label: 'Capabilities', icon: '✨' },
+                { id: 'mcp', label: 'MCP Servers', icon: '🔌' },
+                { id: 'puter', label: 'Puter Resources', icon: '📦' },
+                { id: 'shortcuts', label: 'Shortcuts', icon: '⌨️' },
+              ] as const).filter((row) => !isSearchActive || sectionMatches[row.id]).map((row) => (
+                <button
+                  key={row.id}
+                  onClick={() => openSettingsSection(row.id)}
+                  className="w-full flex items-center gap-3 px-4 rounded-[12px] bg-bg-2 border border-border text-left transition-all active:scale-[0.99] hover:bg-bg-3"
+                  style={{ minHeight: '56px' }}
+                >
+                  <span className="text-[18px]">{row.icon}</span>
+                  <span className="flex-1 text-[14px] font-medium text-text">{row.label}</span>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="text-text3">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m9 18 6-6-6-6" />
+                  </svg>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between mb-4">
             <button
-              className="w-full flex items-center justify-between px-4 py-3 border-b border-border hover:bg-bg-3 transition-colors"
-              onClick={() => setOpenSection(openSection === 'general' ? null : 'general')}
+              onClick={handleSettingsBack}
+              className="w-10 h-10 rounded-full bg-bg-2 border border-border flex items-center justify-center text-text2 hover:text-text transition-all active:scale-90"
+              aria-label="Back"
             >
-              <span className="text-[12px] font-bold text-text3 uppercase tracking-[0.07em]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="inline-block mr-1.5 -mt-0.5 align-middle"><path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /></svg>General</span>
-              <svg
-                className={`w-3.5 h-3.5 text-text3 transition-transform duration-300 ease-[cubic-bezier(.4,0,.2,1)] ${openSection === 'general' ? 'rotate-180' : ''}`}
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
               </svg>
             </button>
-            <CollapsibleContent open={openSection === 'general' || isSearchActive}>
+            <h1 className="text-[20px] font-bold text-text">{sectionTitle(openSection)}</h1>
+            {(openSection === 'account' || openSection === 'general') ? (
+              <button
+                onClick={handleSettingsSave}
+                disabled={!profileDirty}
+                className="w-10 h-10 rounded-full bg-bg-2 border border-border flex items-center justify-center text-text2 hover:text-text transition-all active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                aria-label="Save"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </button>
+            ) : (
+              <div className="w-10 h-10" />
+            )}
+          </div>
+        )}
+        {openSection !== null && (
+        <div className="settings-sections flex flex-col gap-3 settings-slide-in">
+          {openSection === 'general' && (
+          <div className="bg-bg-2 border border-border rounded-[12px] overflow-hidden">
+            <div className="w-full flex items-center justify-between px-4 py-3 border-b border-border">
+              <span className="text-[12px] font-bold text-text3 uppercase tracking-[0.07em]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="inline-block mr-1.5 -mt-0.5 align-middle"><path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" /><path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /></svg>General</span>
+              
+            </div>
+            <>
               <div>
                 <div className="settings-row flex items-center justify-between px-4 py-3.5 border-b border-border" data-row-key="general.appearance" data-highlight={rowMatches.has('general.appearance') ? "true" : undefined}>
                   <div className="flex-1">
@@ -748,38 +891,18 @@ export function SettingsView() {
                     />
                   </div>
                 </div>
-                <div className="flex justify-end px-4 py-3 border-t border-border">
-                  <button
-                    className="bg-accent text-white border-none rounded-[8px] px-5 py-2 text-[13px] font-semibold cursor-pointer hover:opacity-85 transition-opacity"
-                    onClick={() => {
-                      actions.saveSetting('instructions', instructions);
-    actions.saveSetting('customPersona', customPersona);
-                      actions.showToast('General settings saved', 'success');
-                    }}
-                  >
-                    Save
-                  </button>
-                </div>
               </div>
-            </CollapsibleContent>
+            </>
           </div>
           )}
 
-          {sectionMatches.account && (
+          {openSection === 'account' && (
           <div className="bg-bg-2 border border-border rounded-[12px] overflow-hidden">
-            <button
-              className="w-full flex items-center justify-between px-4 py-3 border-b border-border hover:bg-bg-3 transition-colors"
-              onClick={() => setOpenSection(openSection === 'account' ? null : 'account')}
-            >
+            <div className="w-full flex items-center justify-between px-4 py-3 border-b border-border">
               <span className="text-[12px] font-bold text-text3 uppercase tracking-[0.07em]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="inline-block mr-1.5 -mt-0.5 align-middle"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" /></svg>Account</span>
-              <svg
-                className={`w-3.5 h-3.5 text-text3 transition-transform duration-300 ease-[cubic-bezier(.4,0,.2,1)] ${openSection === 'account' ? 'rotate-180' : ''}`}
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-              </svg>
-            </button>
-            <CollapsibleContent open={openSection === 'account' || isSearchActive}>
+              
+            </div>
+            <>
               <div>
                 <div className="settings-row flex items-center justify-between px-4 py-3.5 border-b border-border" data-row-key="account.avatar" data-highlight={rowMatches.has('account.avatar') ? "true" : undefined}>
                   <div className="flex-1">
@@ -888,7 +1011,7 @@ export function SettingsView() {
                   <div className="text-[12px] text-text3">
                     <span className="font-medium">Email:</span> {getEmail() || 'Not signed in'}
                   </div>
-                  <button className="bg-accent text-white border-none rounded-[8px] px-5 py-2 text-[13px] font-semibold cursor-pointer hover:opacity-85 transition-opacity" onClick={handleSaveProfile}>
+                  <button className="bg-accent text-white border-none rounded-[8px] px-5 py-2 text-[13px] font-semibold cursor-pointer hover:opacity-85 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed" onClick={handleSettingsSave} disabled={!profileDirty}>
                     Save Changes
                   </button>
                 </div>
@@ -904,25 +1027,17 @@ export function SettingsView() {
                   </div>
                 </div>
               </div>
-            </CollapsibleContent>
+            </>
           </div>
           )}
 
-          {sectionMatches.privacy && (
+          {openSection === 'privacy' && (
           <div className="bg-bg-2 border border-border rounded-[12px] overflow-hidden">
-            <button
-              className="w-full flex items-center justify-between px-4 py-3 border-b border-border hover:bg-bg-3 transition-colors"
-              onClick={() => { cancelCountdown(); setOpenSection(openSection === 'privacy' ? null : 'privacy'); }}
-            >
+            <div className="w-full flex items-center justify-between px-4 py-3 border-b border-border">
               <span className="text-[12px] font-bold text-text3 uppercase tracking-[0.07em]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="inline-block mr-1.5 -mt-0.5 align-middle"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3c-1.5 0-3.5 1-5 2.5L5 7c-.5.5-1 1.5-1 2.5v4c0 3 3.5 5.5 8 8 4.5-2.5 8-5 8-8v-4c0-1-.5-2-1-2.5l-2-1.5C15.5 4 13.5 3 12 3Z" /><path strokeLinecap="round" strokeLinejoin="round" d="m9 12 2 2 4-4" /></svg>Privacy</span>
-              <svg
-                className={`w-3.5 h-3.5 text-text3 transition-transform duration-300 ease-[cubic-bezier(.4,0,.2,1)] ${openSection === 'privacy' ? 'rotate-180' : ''}`}
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-              </svg>
-            </button>
-            <CollapsibleContent open={openSection === 'privacy' || isSearchActive}>
+              
+            </div>
+            <>
               <div>
                 <div className="flex items-center justify-between px-4 py-3.5 border-b border-border" data-row-key="privacy.memory" data-highlight={rowMatches.has('privacy.memory') ? "true" : undefined}>
                   <div className="flex-1">
@@ -1288,25 +1403,17 @@ export function SettingsView() {
                   </div>
                 </div>
               </div>
-            </CollapsibleContent>
+            </>
           </div>
           )}
 
-          {sectionMatches.billing && (
+          {openSection === 'billing' && (
           <div className="bg-bg-2 border border-border rounded-[12px] overflow-hidden">
-            <button
-              className="w-full flex items-center justify-between px-4 py-3 border-b border-border hover:bg-bg-3 transition-colors"
-              onClick={() => setOpenSection(openSection === 'billing' ? null : 'billing')}
-            >
+            <div className="w-full flex items-center justify-between px-4 py-3 border-b border-border">
               <span className="text-[12px] font-bold text-text3 uppercase tracking-[0.07em]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="inline-block mr-1.5 -mt-0.5 align-middle"><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Z" /></svg>Billing</span>
-              <svg
-                className={`w-3.5 h-3.5 text-text3 transition-transform duration-300 ease-[cubic-bezier(.4,0,.2,1)] ${openSection === 'billing' ? 'rotate-180' : ''}`}
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-              </svg>
-            </button>
-            <CollapsibleContent open={openSection === 'billing' || isSearchActive}>
+              
+            </div>
+            <>
               <div>
                 <div className="flex items-center justify-between px-4 py-3.5" data-row-key="billing.plan" data-highlight={rowMatches.has('billing.plan') ? "true" : undefined}>
                   <div className="flex-1">
@@ -1318,25 +1425,17 @@ export function SettingsView() {
                   </div>
                 </div>
               </div>
-            </CollapsibleContent>
+            </>
           </div>
           )}
 
-          {sectionMatches.capabilities && (
+          {openSection === 'capabilities' && (
           <div className="bg-bg-2 border border-border rounded-[12px] overflow-hidden">
-            <button
-              className="w-full flex items-center justify-between px-4 py-3 border-b border-border hover:bg-bg-3 transition-colors"
-              onClick={() => setOpenSection(openSection === 'capabilities' ? null : 'capabilities')}
-            >
+            <div className="w-full flex items-center justify-between px-4 py-3 border-b border-border">
               <span className="text-[12px] font-bold text-text3 uppercase tracking-[0.07em]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="inline-block mr-1.5 -mt-0.5 align-middle"><path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z" /></svg>Capabilities</span>
-              <svg
-                className={`w-3.5 h-3.5 text-text3 transition-transform duration-300 ease-[cubic-bezier(.4,0,.2,1)] ${openSection === 'capabilities' ? 'rotate-180' : ''}`}
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-              </svg>
-            </button>
-            <CollapsibleContent open={openSection === 'capabilities' || isSearchActive}>
+              
+            </div>
+            <>
               <div>
                 {[
                   { key: 'webSearch', label: 'Web search', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253M3 12a8.959 8.959 0 0 0 .284 2.253" /></svg>, desc: 'Allow Retrai to search the internet for current information' },
@@ -1359,16 +1458,13 @@ export function SettingsView() {
                   );
                 })}
               </div>
-            </CollapsibleContent>
+            </>
           </div>
           )}
 
-          {sectionMatches.mcp && (
+          {openSection === 'mcp' && (
           <div className="bg-bg-2 border border-border rounded-[12px] overflow-hidden">
-            <button
-              className="w-full flex items-center justify-between px-4 py-3 border-b border-border hover:bg-bg-3 transition-colors"
-              onClick={() => { cancelCountdown(); setOpenSection(openSection === 'mcp' ? null : 'mcp'); }}
-            >
+            <div className="w-full flex items-center justify-between px-4 py-3 border-b border-border">
               <span className="text-[12px] font-bold text-text3 uppercase tracking-[0.07em]">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="inline-block mr-1.5 -mt-0.5 align-middle"><path strokeLinecap="round" strokeLinejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" /></svg>MCP Servers
                 {mcpToolCount > 0 && (
@@ -1377,14 +1473,9 @@ export function SettingsView() {
                   </span>
                 )}
               </span>
-              <svg
-                className={`w-3.5 h-3.5 text-text3 transition-transform duration-300 ease-[cubic-bezier(.4,0,.2,1)] ${openSection === 'mcp' ? 'rotate-180' : ''}`}
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-              </svg>
-            </button>
-            <CollapsibleContent open={openSection === 'mcp' || isSearchActive}>
+              
+            </div>
+            <>
               <div>
                 <div className="px-4 py-3 border-b border-border bg-bg-3/30">
                   <div className="flex items-center justify-between">
@@ -1557,45 +1648,29 @@ export function SettingsView() {
                   </div>
                 )}
               </div>
-            </CollapsibleContent>
+            </>
           </div>
           )}
 
-          {sectionMatches.puter && (
+          {openSection === 'puter' && (
           <div className="bg-bg-2 border border-border rounded-[12px] overflow-hidden">
-            <button
-              className="w-full flex items-center justify-between px-4 py-3 border-b border-border hover:bg-bg-3 transition-colors"
-              onClick={() => setOpenSection(openSection === 'puter' ? null : 'puter')}
-            >
+            <div className="w-full flex items-center justify-between px-4 py-3 border-b border-border">
               <span className="text-[12px] font-bold text-text3 uppercase tracking-[0.07em]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="inline-block mr-1.5 -mt-0.5 align-middle"><path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253M3 12a8.959 8.959 0 0 0 .284 2.253" /></svg>Puter Resources</span>
-              <svg
-                className={`w-3.5 h-3.5 text-text3 transition-transform duration-300 ease-[cubic-bezier(.4,0,.2,1)] ${openSection === 'puter' ? 'rotate-180' : ''}`}
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-              </svg>
-            </button>
-            <CollapsibleContent open={openSection === 'puter' || isSearchActive}>
+              
+            </div>
+            <>
               <PuterResources />
-            </CollapsibleContent>
+            </>
           </div>
           )}
 
-          {sectionMatches.shortcuts && (
+          {openSection === 'shortcuts' && (
           <div className="bg-bg-2 border border-border rounded-[12px] overflow-hidden">
-            <button
-              className="w-full flex items-center justify-between px-4 py-3 border-b border-border hover:bg-bg-3 transition-colors"
-              onClick={() => { setOpenSection(openSection === 'shortcuts' ? null : 'shortcuts'); }}
-            >
+            <div className="w-full flex items-center justify-between px-4 py-3 border-b border-border">
               <span className="text-[12px] font-bold text-text3 uppercase tracking-[0.07em]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="inline-block mr-1.5 -mt-0.5 align-middle"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" /></svg>Shortcuts</span>
-              <svg
-                className={`w-3.5 h-3.5 text-text3 transition-transform duration-300 ease-[cubic-bezier(.4,0,.2,1)] ${openSection === 'shortcuts' ? 'rotate-180' : ''}`}
-                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
-              </svg>
-            </button>
-            <CollapsibleContent open={openSection === 'shortcuts' || isSearchActive}>
+              
+            </div>
+            <>
               <div className="px-4 py-3.5 space-y-1">
                 {[
                   { keys: '⌘K / Ctrl+K', desc: 'Open search' },
@@ -1624,7 +1699,7 @@ export function SettingsView() {
                   </div>
                 ))}
               </div>
-            </CollapsibleContent>
+            </>
           </div>
           )}
 
@@ -1635,6 +1710,7 @@ export function SettingsView() {
 
 
         </div>
+        )}
       </div>
     </div>
   );

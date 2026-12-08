@@ -22,7 +22,7 @@ import { ShareModal } from '@/components/ShareModal';
 import { ShortcutsModal } from '@/components/ShortcutsModal';
 import { ToastContainer } from '@/components/ToastContainer';
 import { IncognitoTabBar } from '@/components/IncognitoTabBar';
-import { MobileBottomNav } from '@/components/MobileBottomNav';
+
 import { initPuter } from '@/services/puter';
 const FileManager = lazy(() => import('@/features/storage/FileManager').then(m => ({ default: m.FileManager })));
 
@@ -93,6 +93,12 @@ function MainLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 768);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(window.innerWidth <= 1280);
   const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    const handler = () => setSearchOpen(true);
+    window.addEventListener('retrai-open-search', handler);
+    return () => window.removeEventListener('retrai-open-search', handler);
+  }, []);
   const [shareOpen, setShareOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
@@ -465,9 +471,7 @@ function MainLayout() {
   }, [handleSignOut]);
 
   return (
-    <div id="app" className="flex h-screen overflow-hidden">
-      {/* Mobile padding to account for bottom nav */}
-      {isMobile && <div className="h-[56px] pb-[env(safe-area-inset-bottom,0px)] flex-shrink-0 md:hidden" />}
+    <div id="app" className="flex h-[100dvh] flex-col overflow-hidden">
       <Sidebar
         open={sidebarOpen}
         collapsed={sidebarCollapsed}
@@ -533,6 +537,8 @@ function MainLayout() {
               }
             }}
             onSearch={() => setSearchOpen(true)}
+            onHistory={() => handleNavigate('conversations')}
+            onDocuments={() => handleNavigate('documents')}
             onShare={() => setShareOpen(true)}
             notificationsOn={state.settings.notificationsComplete ?? false}
             onToggleNotifications={() => {
@@ -678,37 +684,6 @@ function MainLayout() {
           </>
         )}
       </div>
-      {/* Mobile bottom navigation (hidden on desktop) */}
-      {isMobile && (
-        <MobileBottomNav
-          currentView={state.currentView}
-          onNavigate={(view) => {
-            previousViewRef.current = state.currentView || 'chat';
-            handleNavigate(view);
-          }}
-          onNewChat={async () => {
-            if (newChatPendingRef.current) {
-              const existingId = chatService.getCurrentSessionId();
-              if (existingId) {
-                actions.navigate('chat');
-                window.dispatchEvent(new CustomEvent('retrai-new-chat', { detail: { sessionId: existingId } }));
-              }
-              return;
-            }
-            newChatPendingRef.current = true;
-            try {
-              chatService.setIncognito(state.settings.incognito ?? false);
-              const session = await chatService.createSession();
-              actions.navigate('chat');
-              window.dispatchEvent(new CustomEvent('retrai-new-chat', { detail: { sessionId: session.id } }));
-            } catch {
-              newChatPendingRef.current = false;
-              actions.showToast('Failed to create new chat', 'error');
-            }
-          }}
-          chatCount={state.chats.length}
-        />
-      )}
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       {state.showOnboarding && <Suspense fallback={<PageLoader />}><OnboardingModal /></Suspense>}      <ShortcutsModal
         open={shortcutsOpen}

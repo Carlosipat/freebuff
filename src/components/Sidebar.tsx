@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { IconChat, IconProjects, IconArtifacts, IconNewChat, IconStar, IconSettings, IconHistory } from './Icons';
+import { IconChat, IconProjects, IconArtifacts, IconNewChat, IconStar, IconSettings } from './Icons';
+import { PuterResourceBar } from '@/components/chat/PuterResourceBar';
+import { QuotaCountdown } from '@/components/chat/QuotaCountdown';
 import { useApp } from '@/context/AppContext';
 import * as chatService from '@/services/chatService';
 
@@ -40,8 +42,8 @@ export function Sidebar({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [hoveredSidebar, setHoveredSidebar] = useState(false);
   const isDesktop = window.innerWidth >= 768;
-  // On desktop, hover controls expansion (if autoExpand is enabled); on mobile, the parent `collapsed` prop controls it
-  const effectivelyCollapsed = isDesktop ? (autoExpand ? !hoveredSidebar : collapsed) : collapsed;
+  // Drawer mode: never use collapsed icon rail
+  const effectivelyCollapsed = false;
   const [renameValue, setRenameValue] = useState('');
   const renameInputRef = useRef<HTMLInputElement>(null);
 
@@ -155,11 +157,8 @@ export function Sidebar({
 
   const navItems: Array<{ view: string; label: string; icon: React.ReactNode; shortcut?: string }> = [
     { view: 'chat', label: 'Chats', icon: <IconChat /> },
-    { view: 'history', label: 'History', icon: <IconHistory /> },
     { view: 'projects', label: 'Projects', icon: <IconProjects /> },
     { view: 'artifacts', label: 'Artifacts', icon: <IconArtifacts /> },
-    { view: 'documents', label: 'Documents', icon: <IconArtifacts /> },
-    { view: 'settings', label: 'Settings', icon: <IconSettings /> },
   ];
 
   const currentSessionId = chatService.getCurrentSessionId();
@@ -170,8 +169,8 @@ export function Sidebar({
       onMouseEnter={() => isDesktop && autoExpand && setHoveredSidebar(true)}
       onMouseLeave={() => isDesktop && autoExpand && setHoveredSidebar(false)}
     >
-      {/* Backdrop for mobile overlay */}
-      {open && window.innerWidth < 768 && (
+      {/* Backdrop for drawer overlay */}
+      {open && (
         <div
           className="fixed inset-0 bg-black/50 z-[599] backdrop-blur-sm"
           onClick={onToggle}
@@ -179,32 +178,17 @@ export function Sidebar({
       )}
 
       <aside
-        className={`h-full bg-bg-2 border-r border-border flex flex-col overflow-hidden transition-all duration-[0.3s] ease-[cubic-bezier(.4,0,.2,1)]
-          ${!open && isDesktop ? 'w-0 min-w-0' : ''} ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}
-          max-md:fixed max-md:left-0 max-md:top-0 max-md:h-full max-md:z-[600] max-md:shadow-[4px_0_24px_rgba(0,0,0,0.4)]
-          max-md:transition-transform max-md:duration-[0.3s]
-          ${open ? 'max-md:translate-x-0' : 'max-md:translate-x-[-100%] max-md:opacity-100'}`}
-        onClick={() => {
-          if (isDesktop && effectivelyCollapsed && onToggleCollapse) {
-            onToggleCollapse();
-          }
-        }}
+        className={`fixed left-0 top-0 h-full z-[600] bg-bg-2 border-r border-border flex flex-col overflow-hidden transition-transform duration-[0.3s] ease-[cubic-bezier(.4,0,.2,1)] shadow-[4px_0_24px_rgba(0,0,0,0.4)]
+          ${open ? 'translate-x-0' : 'translate-x-[-100%]'}`}
         style={{
-          width: open ? (effectivelyCollapsed ? '64px' : 'var(--sidebar)') : (isDesktop ? '0' : 'var(--sidebar)'),
-          minWidth: open ? (effectivelyCollapsed ? '64px' : 'var(--sidebar)') : (isDesktop ? '0' : 'var(--sidebar)'),
+          width: 'min(85vw, 320px)',
+          minWidth: 'min(85vw, 320px)',
         } as React.CSSProperties}
       >
         {/* Header section — logo + brand + new chat + nav */}
         <div className="px-3 py-3 border-b border-border flex-shrink-0">
-          {/* Logo + Brand */}
+          {/* Brand */}
           <div className={`flex items-center ${effectivelyCollapsed ? 'justify-center' : 'gap-2.5'} mb-3 px-1`}>
-            <div
-              className="w-7 h-7 rounded-[7px] bg-accent flex items-center justify-center font-extrabold text-[14px] text-white flex-shrink-0 overflow-hidden cursor-pointer"
-              onClick={() => window.location.reload()}
-              title="Refresh"
-            >
-              <img src="/icon-192.png" className="w-full h-full object-cover" alt="R" />
-            </div>
             <span className={`text-[17px] font-semibold italic text-text tracking-tight transition-opacity duration-200 ${effectivelyCollapsed ? 'absolute opacity-0 overflow-hidden pointer-events-none' : 'opacity-100'}`}>
               Retrai
             </span>
@@ -450,6 +434,11 @@ export function Sidebar({
         {/* Spacer — pushes profile to the bottom when collapsed */}
         {effectivelyCollapsed && <div className="flex-1 min-h-0" />}
 
+        {/* Puter Resources (collapsed item) */}
+        <div className="px-2 pb-2">
+          <PuterResourceBar />
+        </div>
+
         {/* Bottom — user profile & settings */}
         <div className="px-3 py-2.5 border-t border-border flex-shrink-0">
           <div className={`flex items-center ${effectivelyCollapsed ? 'flex-col gap-3' : 'justify-between'}`}>
@@ -477,6 +466,19 @@ export function Sidebar({
                 )}
               </div>
             </div>
+
+            {/* Resets in countdown */}
+            {state.quotaCountdown && !state.quotaCountdown.creditsTotal && null}
+            {state.quotaCountdown && (
+              <div className="text-[10px] text-text3 font-mono px-1">
+                <QuotaCountdown
+                  hasApiData={state.quotaCountdown.hasApiData}
+                  creditsUsed={state.quotaCountdown.creditsUsed}
+                  creditsTotal={state.quotaCountdown.creditsTotal}
+                  initialMsUntilReset={state.quotaCountdown.msUntilReset}
+                />
+              </div>
+            )}
 
             {/* Settings button - hidden when collapsed (avatar acts as trigger) */}
             {!effectivelyCollapsed && (

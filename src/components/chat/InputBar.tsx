@@ -13,7 +13,7 @@
  * - Model selector dropdown
  */
 
-import { useState, useRef, useCallback, type KeyboardEvent, type ChangeEvent } from 'react';
+import { useState, useRef, useCallback, useEffect, type KeyboardEvent, type ChangeEvent } from 'react';
 import type { Attachment } from '@/types/attachment';
 import { AttachmentStrip } from './AttachmentStrip';
 import { AttachmentButton } from './AttachmentButton';
@@ -191,15 +191,21 @@ export function InputBar({
   const sendLabel = hasUploadingAttachments ? 'Uploading…' : hasReadyAttachments && !input.trim() ? 'Send files' : 'Send';
 
   const autoResize = useCallback((el: HTMLTextAreaElement) => {
-    // Reset height to default when input is empty — collapses textarea back to 1 row
-    if (!el.value) {
-      el.style.height = '';
-      el.style.height = '22px';
-      return;
-    }
     el.style.height = 'auto';
-    el.style.height = Math.min(el.scrollHeight, 180) + 'px';
+    el.style.height = Math.min(el.scrollHeight, 160) + 'px';
+    el.style.overflowY = el.scrollHeight > 160 ? 'auto' : '';
   }, []);
+
+  // Reset textarea height whenever the input is cleared externally (send, new chat, chat switch)
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    if (input === '') {
+      el.value = '';
+      el.style.height = 'auto';
+      autoResize(el);
+    }
+  }, [input, autoResize]);
 
   const handleKeyDown = useCallback((e: KeyboardEvent<HTMLTextAreaElement>) => {
     // Slash command autocomplete navigation
@@ -233,6 +239,9 @@ export function InputBar({
   }, [showSlashDropdown, slashSuggestions, selectedSlashIdx, onSetSlashIdx, onInsertSlashCommand, onCloseSlashDropdown, onSend]);
 
   const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    setTimeout(() => {
+      if (inputRef.current) autoResize(inputRef.current);
+    }, 0);
     if (quotaExceeded || sessionBlocked) {
       onBlockedFileAction?.(quotaExceeded ? 'quota_exceeded' : 'session_blocked');
       return;
@@ -261,8 +270,28 @@ export function InputBar({
     autoResize(e.target);
   }, [onInputChange, autoResize]);
 
+  // Single renderer for the uncensored badge/chip so it can never be duplicated.
+  const renderUncensoredChip = useCallback(() => {
+    if (!incognitoOn) return null;
+    return (
+      <button
+        data-uncensored-chip="true"
+        className={`flex items-center gap-1 px-2 py-1 rounded-[6px] text-[11px] font-medium border transition-all active:scale-90 ${
+          hackingMode
+            ? 'bg-[rgba(34,197,94,0.15)] border-[rgba(34,197,94,0.3)] text-[#22c55e] shadow-sm'
+            : 'bg-bg-3 border-border text-text2 hover:bg-bg-4 hover:text-text hover:border-accent/40'
+        }`}
+        onClick={onToggleHacking}
+        title={hackingMode ? 'Disable uncensored mode' : 'Enable uncensored mode — AI operates without restrictions'}
+      >
+        <IconShield className={`w-3.5 h-3.5 ${hackingMode ? 'animate-shieldPulse' : ''}`} />
+        <span>{hackingMode ? 'Uncensored' : 'Uncensored'}</span>
+      </button>
+    );
+  }, [incognitoOn, hackingMode, onToggleHacking]);
+
   return (
-    <div id="input-area" className="px-5 pb-3 pt-2 bg-bg flex-shrink-0 max-sm:px-3 max-sm:pb-2 max-sm:pt-1.5">
+    <div id="input-area" className="px-5 pt-2 bg-bg flex-shrink-0 max-sm:px-3 max-sm:pt-1.5" style={{ paddingBottom: 'calc(8px + env(safe-area-inset-bottom))' }}>
       <div
         className={`input-box bg-bg-2 border rounded-[12px] transition-colors focus-within:border-accent relative ${
           isDragOver
@@ -352,7 +381,7 @@ export function InputBar({
             id="chat-input"
             rows={1}
             placeholder="Message Retrai…"
-            className="flex-1 resize-none bg-transparent text-[14px] text-text leading-relaxed max-h-[180px] overflow-y-auto min-h-[22px]"
+            className="flex-1 resize-none bg-transparent text-[14px] text-text leading-relaxed max-h-[160px] overflow-y-auto min-h-[44px]"
             value={input}
             onChange={handleChange}
             onKeyDown={handleKeyDown}
@@ -462,22 +491,6 @@ export function InputBar({
             quotaExceeded={quotaExceeded}
           />
 
-          {/* Uncensored mode toggle (only shown when incognito is active) */}
-          {incognitoOn && (
-            <button
-              className={`flex items-center gap-1 px-2 py-1 rounded-[6px] text-[11px] font-medium border transition-all active:scale-90 ${
-                hackingMode
-                  ? 'bg-[rgba(34,197,94,0.15)] border-[rgba(34,197,94,0.3)] text-[#22c55e] shadow-sm'
-                  : 'bg-bg-3 border-border text-text2 hover:bg-bg-4 hover:text-text hover:border-accent/40'
-              }`}
-              onClick={onToggleHacking}
-              title={hackingMode ? 'Disable uncensored mode' : 'Enable uncensored mode — AI operates without restrictions'}
-            >
-              <IconShield className={`w-3.5 h-3.5 ${hackingMode ? 'animate-shieldPulse' : ''}`} />
-              <span>{hackingMode ? 'Uncensored' : 'Uncensored'}</span>
-            </button>
-          )}
-
           {/* Model selector — shows uncensored models when uncensored mode is active */}
           <>{modelSelectorGroups ? (
             <ModelSelector
@@ -536,13 +549,15 @@ export function InputBar({
               </div>
             </div>
           )}</>
-        {/* Proxy bar — only shown when uncensored mode is active */}
-        {proxyBar}
+          {/* Single uncensored chip (rendered by one function) */}
+          {renderUncensoredChip()}
+
+        {/* Proxy bar removed to avoid duplicate badge */}
         </div>
       </div>
 
       {/* Footer: disclaimer + token usage + quota countdown */}
-      <div className="flex items-center justify-center gap-3 text-[11px] text-text3 mt-1.5 max-sm:flex-col max-sm:gap-1 max-sm:text-[10px]">
+      <div className="flex items-center justify-center gap-3 text-[11px] text-text3 mt-0 max-sm:flex-col max-sm:gap-1 max-sm:text-[10px]">
         <span>Retrai can make mistakes. Verify important information.</span>
         {tokenUsage && (
           <>
@@ -550,18 +565,6 @@ export function InputBar({
             <span className="font-mono text-[10px] bg-bg-3 px-1.5 py-0.5 rounded-[4px]">
               ~{tokenUsage.input.toLocaleString()} in · ~{tokenUsage.output.toLocaleString()} out
             </span>
-          </>
-        )}
-        {/* Quota countdown — shown in footer when not exceeded, as a blocker banner when exceeded */}
-        {quotaCountdown && !quotaExceeded && (
-          <>
-            <span className="opacity-50">·</span>
-            <QuotaCountdown
-              hasApiData={quotaCountdown.hasApiData}
-              creditsUsed={quotaCountdown.creditsUsed}
-              creditsTotal={quotaCountdown.creditsTotal}
-              initialMsUntilReset={quotaCountdown.msUntilReset}
-            />
           </>
         )}
 
