@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useApp } from '@/context/AppContext';
 import { IconDelete, IconSignOut } from '@/components/Icons';
 import { getDisplayName, getEmail, getUid } from '@/services/authService';
-import { applyTheme, formatDateTime } from '@/utils/helpers';
+import { applyTheme, applyAccentColor, formatDateTime } from '@/utils/helpers';
 import * as storageService from '@/services/storageService';
 import { APP_STORAGE_ROOT } from '@/services/puter';
 import { Keys } from '@/services/keys';
@@ -34,6 +34,7 @@ export function SettingsView() {
   const [bio, setBio] = useState(settings.bio || '');
   const [avatarUrl, setAvatarUrl] = useState(settings.avatarUrl || '');
   const [instructions, setInstructions] = useState(settings.instructions);
+  const [customPersona, setCustomPersona] = useState(settings.customPersona || '');
   const [theme, setTheme] = useState(settings.theme);
   const [memories, setMemories] = useState<MemoryNote[]>([]);
   const [editedMemory, setEditedMemory] = useState('');
@@ -111,6 +112,7 @@ export function SettingsView() {
     setBio(settings.bio || '');
     setAvatarUrl(profilePicUrl || settings.avatarUrl || '');
     setInstructions(settings.instructions || '');
+    setCustomPersona(settings.customPersona || '');
     setTheme(settings.theme);
     refreshMcpServers();
     loadHackingSessions().then(setIncognitoSessions).catch(() => {});
@@ -162,6 +164,7 @@ export function SettingsView() {
     actions.saveSetting('displayName', displayName);
     actions.saveSetting('nickname', nickname);
     actions.saveSetting('instructions', instructions);
+    actions.saveSetting('customPersona', customPersona);
     actions.saveSetting('bio', bio);
     if (birthdate) actions.saveSetting('birthdate', birthdate);
     if (selectedInterests.length > 0) actions.saveSetting('interests', selectedInterests);
@@ -225,6 +228,11 @@ export function SettingsView() {
     setTheme(newTheme);
     actions.saveSetting('theme', newTheme);
     applyTheme(newTheme);
+  }
+
+  function handleAccentColorChange(color: string) {
+    actions.saveSetting('accentColor', color);
+    applyAccentColor(color);
   }
 
   function handleToggle(key: string, current: boolean) {
@@ -642,6 +650,23 @@ export function SettingsView() {
                     <div className={`toggle ${settings.sendOnEnter ? 'on' : ''}`} onClick={() => handleToggle('sendOnEnter', settings.sendOnEnter)} />
                   </div>
                 </div>
+                <div className="settings-row flex items-center justify-between px-4 py-3.5 border-b border-border" data-row-key="general.accentColor">
+                  <div className="flex-1">
+                    <div className="text-[13px] font-medium">Accent color</div>
+                    <div className="text-[12px] text-text3">Choose the UI accent color</div>
+                  </div>
+                  <div className="flex-shrink-0 ml-4 flex items-center gap-2">
+                    {['#d97706','#3b82f6','#22c55e','#a855f7','#ec4899','#ef4444'].map((c) => (
+                      <button
+                        key={c}
+                        className="w-6 h-6 rounded-full border-2 border-border"
+                        style={{ backgroundColor: c }}
+                        onClick={() => handleAccentColorChange(c)}
+                        title={c}
+                      />
+                    ))}
+                  </div>
+                </div>
                 <div className="settings-row flex items-center justify-between px-4 py-3.5 border-b border-border" data-row-key="general.customInstructions" data-highlight={rowMatches.has('general.customInstructions') ? "true" : undefined}>
                   <div className="flex-1">
                     <div className="text-[13px] font-medium">Custom instructions</div>
@@ -654,6 +679,21 @@ export function SettingsView() {
                       placeholder="e.g. Keep explanations brief"
                       value={instructions}
                       onChange={(e) => setInstructions(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <div className="settings-row flex items-center justify-between px-4 py-3.5 border-b border-border" data-row-key="general.customPersona">
+                  <div className="flex-1">
+                    <div className="text-[13px] font-medium">Custom persona</div>
+                    <div className="text-[12px] text-text3">Describe an AI persona (e.g. "a strict code reviewer")</div>
+                  </div>
+                  <div className="flex-shrink-0 ml-4">
+                    <textarea
+                      className="bg-bg-3 border border-border rounded-[8px] px-2.5 py-1.5 text-[13px] text-text transition-colors focus:border-border2 w-full max-w-[220px]"
+                      style={{ height: '64px', resize: 'vertical' }}
+                      placeholder="e.g. A friendly tutor"
+                      value={customPersona}
+                      onChange={(e) => setCustomPersona(e.target.value)}
                     />
                   </div>
                 </div>
@@ -713,6 +753,7 @@ export function SettingsView() {
                     className="bg-accent text-white border-none rounded-[8px] px-5 py-2 text-[13px] font-semibold cursor-pointer hover:opacity-85 transition-opacity"
                     onClick={() => {
                       actions.saveSetting('instructions', instructions);
+    actions.saveSetting('customPersona', customPersona);
                       actions.showToast('General settings saved', 'success');
                     }}
                   >

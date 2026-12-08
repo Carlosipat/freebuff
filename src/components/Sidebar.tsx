@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { IconChat, IconProjects, IconArtifacts, IconNewChat, IconStar, IconSettings } from './Icons';
+import { IconChat, IconProjects, IconArtifacts, IconNewChat, IconStar, IconSettings, IconHistory } from './Icons';
 import { useApp } from '@/context/AppContext';
 import * as chatService from '@/services/chatService';
 
@@ -155,8 +155,11 @@ export function Sidebar({
 
   const navItems: Array<{ view: string; label: string; icon: React.ReactNode; shortcut?: string }> = [
     { view: 'chat', label: 'Chats', icon: <IconChat /> },
+    { view: 'history', label: 'History', icon: <IconHistory /> },
     { view: 'projects', label: 'Projects', icon: <IconProjects /> },
     { view: 'artifacts', label: 'Artifacts', icon: <IconArtifacts /> },
+    { view: 'documents', label: 'Documents', icon: <IconArtifacts /> },
+    { view: 'settings', label: 'Settings', icon: <IconSettings /> },
   ];
 
   const currentSessionId = chatService.getCurrentSessionId();

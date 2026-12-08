@@ -9,6 +9,7 @@ const ChatView = lazy(() => import('@/features/chat/ChatView').then(m => ({ defa
 const ConversationsView = lazy(() => import('@/features/conversations/ConversationsView').then(m => ({ default: m.ConversationsView })));
 const SettingsView = lazy(() => import('@/features/settings/SettingsView').then(m => ({ default: m.SettingsView })));
 const ToolsReference = lazy(() => import('@/features/tools/ToolsReference').then(m => ({ default: m.ToolsReference })));
+const DocumentsView = lazy(() => import('@/features/documents/DocumentsView').then(m => ({ default: m.DocumentsView })));
 const ArtifactsView = lazy(() => import('@/features/artifacts/ArtifactsView').then(m => ({ default: m.ArtifactsView })));
 const ArtifactPanel = lazy(() => import('@/features/artifacts/ArtifactPanel').then(m => ({ default: m.ArtifactPanel })));
 import * as artifactService from '@/services/artifactService';
@@ -32,7 +33,7 @@ import * as chatService from '@/services/chatService';
 import { saveHackingSession } from '@/services/hackSessionService';
 import { isHackingMode, setHackingMode } from '@/services/hackProxyService';
 import type { ViewType } from '@/types';
-import { applyTheme } from '@/utils/helpers';
+import { applyTheme, applyAccentColor } from '@/utils/helpers';
 
 function LoadingScreen() {
   return (
@@ -629,7 +630,9 @@ function MainLayout() {
               <Route path="/projects" element={<ErrorBoundary name="ProjectsView"><ProjectsView /></ErrorBoundary>} />
               <Route path="/projects/:id" element={<ErrorBoundary name="ProjectsView"><ProjectsView /></ErrorBoundary>} />
               <Route path="/tools" element={<ErrorBoundary name="ToolsReference"><ToolsReference /></ErrorBoundary>} />
-              <Route path="/artifacts" element={<ErrorBoundary name="ArtifactsView"><ArtifactsView /></ErrorBoundary>} />
+                             <Route path="/artifacts" element={<ErrorBoundary name="ArtifactsView"><ArtifactsView /></ErrorBoundary>} />
+               <Route path="/documents" element={<ErrorBoundary name="DocumentsView"><DocumentsView /></ErrorBoundary>} />
+
               <Route path="/preview" element={<ErrorBoundary name="LivePreviewView"><LivePreviewView /></ErrorBoundary>} />
               <Route path="/files" element={<ErrorBoundary name="FileManager"><FileManager /></ErrorBoundary>} />
               <Route path="/imagestudio" element={<ErrorBoundary name="ImageStudio"><ImageStudio /></ErrorBoundary>} />
@@ -779,6 +782,7 @@ export default function App() {
             const loaded = await actions.loadSettings();
             // Apply theme from loaded settings directly (avoid stale closure)
             applyTheme((loaded?.theme as 'dark' | 'light' | 'system') || 'dark');
+            if (loaded?.accentColor) applyAccentColor(loaded.accentColor);
             // Check if onboarding is completed
             if (!loaded?.onboardingCompleted) {
               actions.setShowOnboarding(true);

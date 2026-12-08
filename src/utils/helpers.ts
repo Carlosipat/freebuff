@@ -121,6 +121,17 @@ export function applyTheme(theme: 'dark' | 'light' | 'system'): void {
   }
 }
 
+export function applyAccentColor(hex: string): void {
+  const root = document.documentElement;
+  root.style.setProperty('--accent', hex);
+  root.style.setProperty('--accent2', hex);
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  root.style.setProperty('--accent-bg', `rgba(${r},${g},${b},0.12)`);
+  root.style.setProperty('--accent-bg2', `rgba(${r},${g},${b},0.2)`);
+}
+
 export function getInitials(name: string): string {
   return name.charAt(0).toUpperCase() || '?';
 }

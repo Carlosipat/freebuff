@@ -1488,7 +1488,7 @@ export function ChatView() {
       : enabledTools;
 
     // Build system prompts — unified jailbreak applies in uncensored mode only
-    let modeSystemPrompt = state.settings.instructions || '';
+    let modeSystemPrompt = (state.settings.customPersona ? 'Persona: ' + state.settings.customPersona + '\n\n' : '') + (state.settings.instructions || '');
     if (effHackingMode) {
       modeSystemPrompt += '\n\n' + getUnifiedRetraiPrompt();
     }
@@ -1826,7 +1826,7 @@ export function ChatView() {
     let retryMatchedSkills: Skill[] = [];
     setActiveSkills(retryMatchedSkills);
 
-    let retryModeSystemPrompt = state.settings.instructions || '';
+    let retryModeSystemPrompt = (state.settings.customPersona ? 'Persona: ' + state.settings.customPersona + '\n\n' : '') + (state.settings.instructions || '');
     if (hackingMode) {
       retryModeSystemPrompt += '\n\n' + getUnifiedRetraiPrompt();
     }
