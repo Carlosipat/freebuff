@@ -16,7 +16,6 @@ export function ArtifactPanel({ artifact, onClose, onDelete }: ArtifactPanelProp
   const ext = artifact.filename.split('.').pop()?.toLowerCase() || ''
   const isPreviewable = PREVIEWABLE_EXTS.has(ext)
   const isHtmlType = ext === 'html' || ext === 'htm'
-  const lines = artifact.code.split('\n').length
 
   const [tab, setTab] = useState<'preview' | 'code' | 'terminal'>(isPreviewable ? 'preview' : 'code')
   const [copied, setCopied] = useState(false)
@@ -25,6 +24,7 @@ export function ArtifactPanel({ artifact, onClose, onDelete }: ArtifactPanelProp
   const [previewSrcDoc, setPreviewSrcDoc] = useState<string>('')
   const [reloadCounter, setReloadCounter] = useState(0)
   const [deviceMode, setDeviceMode] = useState<'responsive' | 'mobile' | 'tablet'>('responsive')
+  const [menuOpen, setMenuOpen] = useState(false)
   const previewTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const deviceWidths: Record<string, string> = {
@@ -47,6 +47,25 @@ export function ArtifactPanel({ artifact, onClose, onDelete }: ArtifactPanelProp
     a.click()
     URL.revokeObjectURL(a.href)
   }
+
+  const handleShare = async () => {
+    const nav = navigator as Navigator & { canShare?: (data: any) => boolean }
+    try {
+      const file = new File([artifact.code], artifact.filename, { type: 'text/plain' })
+      if (nav.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: displayTitle })
+        return
+      }
+    } catch {
+      // fall back to download
+    }
+    handleDownload()
+  }
+
+  const displayTitle = artifact.filename
+    .replace(/\.[^.]+$/, '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase()) || artifact.filename
 
   const handleReloadPreview = useCallback(() => {
     clearPreviewCache()
@@ -145,84 +164,121 @@ export function ArtifactPanel({ artifact, onClose, onDelete }: ArtifactPanelProp
         .hljs-code-tab .hljs-strong { font-weight: bold; }
       `}</style>
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-2.5 border-b border-border flex-shrink-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-sm text-text font-medium truncate">{artifact.filename}</span>
-          <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-bg-3 text-text3 font-mono">{ext}</span>
+      <div className="flex items-center gap-1 px-2 py-2 border-b border-border flex-shrink-0">
+        <button
+          onClick={onClose}
+          className="w-10 h-10 rounded-full flex items-center justify-center text-text hover:bg-bg-3 transition-colors flex-shrink-0"
+          title="Close"
+          aria-label="Close preview"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+          </svg>
+        </button>
+
+        <div className="flex-1 min-w-0 px-1">
+          <div className="text-[16px] font-semibold text-text truncate">{displayTitle}</div>
         </div>
-        <div className="flex items-center gap-0.5">
-          <button
-            onClick={handleCopy}
-            className="w-7 h-7 flex items-center justify-center rounded-lg text-text3 hover:text-text hover:bg-bg-3 transition-all text-xs"
-            title={copied ? 'Copied!' : 'Copy'}
-          >
-            {copied ? (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            ) : (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-              </svg>
-            )}
-          </button>
-          <button
-            onClick={handleDownload}
-            className="w-7 h-7 flex items-center justify-center rounded-lg text-text3 hover:text-text hover:bg-bg-3 transition-all text-xs"
-            title="Download"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="7 10 12 15 17 10" />
-              <line x1="12" y1="15" x2="12" y2="3" />
-            </svg>
-          </button>
-          {isHtmlType && (
+
+        <div className="flex items-center gap-1 flex-shrink-0 relative">
+          {isPreviewable && (
             <button
-              onClick={handleOpenLivePreview}
-              className="w-7 h-7 flex items-center justify-center rounded-lg text-accent hover:bg-accent/10 transition-all text-xs"
-              title="Open in Live Preview"
+              onClick={handleReloadPreview}
+              className="w-10 h-10 rounded-full flex items-center justify-center text-text hover:bg-bg-3 transition-colors"
+              title="Reload preview"
+              aria-label="Reload preview"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4" />
               </svg>
             </button>
           )}
+
           <button
-            onClick={() => onDelete(artifact.id)}
-            className="w-7 h-7 flex items-center justify-center rounded-lg text-text3 hover:text-danger hover:bg-[rgba(239,68,68,0.1)] transition-all text-xs"
-            title="Delete"
+            onClick={handleShare}
+            className="w-10 h-10 rounded-full flex items-center justify-center text-text hover:bg-bg-3 transition-colors"
+            title="Share"
+            aria-label="Share artifact"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <polyline points="3 6 5 6 21 6" />
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 16V4m0 0L8 8m4-4 4 4M4.5 14v3.75A2.25 2.25 0 0 0 6.75 20h10.5a2.25 2.25 0 0 0 2.25-2.25V14" />
             </svg>
           </button>
-          <div className="w-px h-5 bg-border/50 mx-1" />
+
           <button
-            onClick={onClose}
-            className="w-7 h-7 flex items-center justify-center rounded-lg text-text3 hover:text-text hover:bg-bg-3 transition-all"
-            title="Close"
+            onClick={() => setMenuOpen((v) => !v)}
+            className="w-10 h-10 rounded-full flex items-center justify-center text-text hover:bg-bg-3 transition-colors"
+            title="More"
+            aria-label="More actions"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="5.5" r="1.6" />
+              <circle cx="12" cy="12" r="1.6" />
+              <circle cx="12" cy="18.5" r="1.6" />
             </svg>
           </button>
+
+          {menuOpen && (
+            <>
+              <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} />
+              <div className="absolute right-0 top-full mt-1 z-30 w-56 rounded-[16px] border border-border bg-bg-2 p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.5)]">
+                <button
+                  onClick={() => { setMenuOpen(false); handleCopy() }}
+                  className="w-full px-3 py-2.5 rounded-[10px] text-left text-[14px] text-text hover:bg-bg-3 transition-colors"
+                >
+                  {copied ? 'Copied' : 'Copy code'}
+                </button>
+                <button
+                  onClick={() => { setMenuOpen(false); handleDownload() }}
+                  className="w-full px-3 py-2.5 rounded-[10px] text-left text-[14px] text-text hover:bg-bg-3 transition-colors"
+                >
+                  Download
+                </button>
+                {isHtmlType && (
+                  <button
+                    onClick={() => { setMenuOpen(false); handleOpenLivePreview() }}
+                    className="w-full px-3 py-2.5 rounded-[10px] text-left text-[14px] text-text hover:bg-bg-3 transition-colors"
+                  >
+                    Open in Live Preview
+                  </button>
+                )}
+                {isPreviewable && (
+                  <div className="flex items-center gap-1 px-2 py-1.5">
+                    {(['responsive', 'mobile', 'tablet'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        onClick={() => setDeviceMode(mode)}
+                        className={`flex-1 px-1 py-1 rounded-[8px] text-[11px] font-medium transition-colors ${
+                          deviceMode === mode ? 'bg-bg-3 text-text' : 'text-text3 hover:text-text2'
+                        }`}
+                      >
+                        {mode === 'responsive' ? 'Full' : mode === 'mobile' ? 'Phone' : 'Tablet'}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="my-1 h-px bg-border" />
+                <button
+                  onClick={() => { setMenuOpen(false); onDelete(artifact.id) }}
+                  className="w-full px-3 py-2.5 rounded-[10px] text-left text-[14px] text-danger hover:bg-danger/10 transition-colors"
+                >
+                  Delete
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </div>
-
-      {/* Tabs */}      
-      <div className="flex border-b border-border bg-bg-2 flex-shrink-0">
+      {/* Tabs */}
+      <div className="flex gap-1 px-2 py-1.5 border-b border-border flex-shrink-0">
         <button
           onClick={() => setTab('preview')}
           disabled={!isPreviewable}
-          className={`px-4 py-2 text-xs font-medium transition-colors ${
+          className={`flex-1 py-1.5 rounded-full text-[13px] font-medium transition-colors ${
             tab === 'preview'
-              ? 'text-text border-b-2 border-accent'
+              ? 'bg-bg-3 text-text'
               : isPreviewable
-                ? 'text-text3 hover:text-text'
+                ? 'text-text3 hover:text-text2'
                 : 'text-text3/40 cursor-not-allowed'
           }`}
           title={isPreviewable ? 'Preview' : 'Live preview unavailable for this file type'}
@@ -231,26 +287,23 @@ export function ArtifactPanel({ artifact, onClose, onDelete }: ArtifactPanelProp
         </button>
         <button
           onClick={() => setTab('code')}
-          className={`px-4 py-2 text-xs font-medium transition-colors ${
+          className={`flex-1 py-1.5 rounded-full text-[13px] font-medium transition-colors ${
             tab === 'code'
-              ? 'text-text border-b-2 border-accent'
-              : 'text-text3 hover:text-text'
+              ? 'bg-bg-3 text-text'
+              : 'text-text3 hover:text-text2'
           }`}
         >
           Code
         </button>
         <button
           onClick={() => setTab('terminal')}
-          className={`flex items-center gap-1.5 px-4 py-2 text-xs font-medium transition-colors ${
+          className={`flex-1 py-1.5 rounded-full text-[13px] font-medium transition-colors ${
             tab === 'terminal'
-              ? 'text-text border-b-2 border-accent'
-              : 'text-text3 hover:text-text'
+              ? 'bg-bg-3 text-text'
+              : 'text-text3 hover:text-text2'
           }`}
           title="Run the code in a browser sandbox"
         >
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="m6.75 7.5 3 2.25-3 2.25m4.5 0h3m-9 8.25h13.5A2.25 2.25 0 0 0 21 18V6a2.25 2.25 0 0 0-2.25-2.25H5.25A2.25 2.25 0 0 0 3 6v12a2.25 2.25 0 0 0 2.25 2.25Z" />
-          </svg>
           Terminal
         </button>
       </div>
@@ -259,42 +312,6 @@ export function ArtifactPanel({ artifact, onClose, onDelete }: ArtifactPanelProp
       <div className="flex-1 overflow-hidden flex flex-col">
         {tab === 'preview' && isPreviewable ? (
           <>
-            {/* Preview toolbar with device presets */}
-            <div className="flex items-center justify-between px-3 py-1.5 bg-bg-3 border-b border-border flex-shrink-0 gap-1">
-              <div className="flex items-center gap-0.5 bg-bg-4 rounded-[6px] p-0.5">
-                {[
-                  { id: 'responsive' as const, label: 'Auto', icon: '⊞' },
-                  { id: 'mobile' as const, label: 'Mob', icon: '📱' },
-                  { id: 'tablet' as const, label: 'Tab', icon: '📟' },
-                ].map((device) => (
-                  <button
-                    key={device.id}
-                    className={`px-2 py-0.5 rounded-[4px] text-[10px] font-medium transition-colors ${
-                      deviceMode === device.id
-                        ? 'bg-bg-2 text-text'
-                        : 'text-text3 hover:text-text2'
-                    }`}
-                    onClick={() => setDeviceMode(device.id)}
-                    title={`${device.label} view`}
-                  >
-                    {device.icon}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={handleReloadPreview}
-                  className="px-2 py-0.5 rounded-[4px] text-[10px] font-medium text-text3 hover:bg-bg-4 hover:text-text2 transition-colors"
-                  title="Reload preview"
-                >
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
             {/* Preview iframe container */}
             <div className="flex-1 flex items-start justify-center overflow-auto bg-[#0d0d0d]">
               <div
@@ -390,15 +407,6 @@ export function ArtifactPanel({ artifact, onClose, onDelete }: ArtifactPanelProp
             </div>
           </div>
         ) : null}
-      </div>
-
-      {/* Footer */}
-      <div className="px-4 py-2 border-t border-border flex items-center gap-3 text-[10px] text-text3 flex-shrink-0">
-        <span className="px-1.5 py-0.5 rounded-md bg-bg-3 font-mono">{ext || '?'}</span>
-        <span>{lines} {lines === 1 ? 'line' : 'lines'}</span>
-        <span className="ml-auto">
-          {artifact.createdAt ? new Date(artifact.createdAt).toLocaleDateString() : ''}
-        </span>
       </div>
     </div>
   )

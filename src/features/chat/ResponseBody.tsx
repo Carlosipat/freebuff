@@ -1,7 +1,7 @@
 import { useMemo, useEffect, useRef } from 'react';
 import { marked } from 'marked';
 import hljs from 'highlight.js';
-import { guessFilenameFromCode, getFileTypeLabel, getFileTypeColor } from '@/utils/helpers';
+import { guessFilenameFromCode } from '@/utils/helpers';
 
 interface ResponseBodyProps {
   content: string;
@@ -93,10 +93,10 @@ export function ResponseBody({ content, isStreaming, citedBlocks, documentSource
   if (!content) return null;
 
   return (
-    <div className="pt-2">
+    <div className="pt-1">
       <div
         ref={containerRef}
-        className="msg-text text-sm leading-relaxed"
+        className="msg-text text-[15.5px] sm:text-[16px] leading-[1.68] tracking-[0.004em]"
         style={{ color: 'var(--text)' }}
         dangerouslySetInnerHTML={{ __html: html }}
       />
@@ -120,40 +120,33 @@ export function ResponseBody({ content, isStreaming, citedBlocks, documentSource
  * Clicking the card opens the code in the artifact panel.
  */
 function buildCompactCodeCard(code: string, language: string, filename: string, lines: number): string {
-  const ext = filename.split('.').pop()?.toLowerCase() || '?';
-  const langLabel = language || ext || 'code';
-  const extLabel = getFileTypeLabel ? getFileTypeLabel(filename) : langLabel.toUpperCase();
-  const color = getFileTypeColor ? getFileTypeColor(langLabel) : '#6b6b6b';
+  void lines;
   const encodedCode = encodeURIComponent(code);
   const encodedFilename = encodeURIComponent(filename);
 
   return (
-    `<div class="compact-code-card" style="margin:8px 0;border-radius:10px;border:1px solid var(--border);overflow:hidden;cursor:pointer;transition:all 0.15s ease;background:var(--bg2)" ` +
+    `<div class="compact-code-card" style="margin:10px 0;border-radius:14px;border:1px solid var(--border);overflow:hidden;cursor:pointer;transition:border-color 0.15s ease;background:var(--bg2)" ` +
     `data-filename="${escapeHtml(filename)}" data-code-encoded="${encodedCode}" data-language="${escapeHtml(language)}" ` +
     `onclick="(function(el){var filename=el.getAttribute('data-filename');var code=decodeURIComponent(el.getAttribute('data-code-encoded'));var lang=el.getAttribute('data-language')||'';window.dispatchEvent(new CustomEvent('retrai-show-artifact-panel',{detail:{artifact:{id:'codecard-'+Date.now(),filename:filename,language:lang,code:code,createdAt:Date.now(),type:'code'}}}))})(this)">` +
-    /* Header bar */
-    `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px">` +
-    /* File extension icon */
-    `<div style="width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;font-family:monospace;flex-shrink:0;background:${color}18;color:${color}">${escapeHtml(ext.slice(0, 2))}</div>` +
-    /* Filename + metadata */
+    `<div style="display:flex;align-items:center;gap:14px;padding:12px">` +
+    /* Artifact icon tile */
+    `<div style="width:46px;height:46px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:rgba(139,124,246,0.16);border:1px solid rgba(139,124,246,0.28);color:#a394f7">` +
+    `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M9 3.5h8.5A3 3 0 0 1 20.5 6.5V15"/></svg>` +
+    `</div>` +
+    /* Name + subtitle */
     `<div style="flex:1;min-width:0">` +
-    `<div style="font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(filename)}</div>` +
-    `<div style="display:flex;align-items:center;gap:6px;margin-top:2px">` +
-    `<span style="font-size:10px;font-weight:600;padding:1px 6px;border-radius:3px;background:${color}15;color:${color}">${escapeHtml(langLabel.toUpperCase())}</span>` +
-    `<span style="font-size:11px;color:var(--text3)">· ${lines} ${lines === 1 ? 'line' : 'lines'}</span>` +
-    `</div></div>` +
-    /* Action buttons */
-    `<div style="display:flex;align-items:center;gap:2px;flex-shrink:0">` +
-    /* Download button */
-    `<button onclick="(function(e){e.stopPropagation();var el=e.currentTarget.closest('.compact-code-card');var filename=el.getAttribute('data-filename');var code=decodeURIComponent(el.getAttribute('data-code-encoded'));var blob=new Blob([code],{type:'text/plain'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url)})(event)" ` +
-    `style="width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;border:none;background:transparent;color:var(--text3);cursor:pointer;transition:all 0.15s" ` +
-    `onmouseenter="this.style.background='var(--bg4)'" onmouseleave="this.style.background='transparent'" title="Download">` +
-    `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>` +
-    `</button>` +
-    /* Open in panel chevron */
-    `<div style="width:20px;display:flex;align-items:center;justify-content:center;color:var(--text3);opacity:0.4;font-size:13px">→</div>` +
+    `<div style="font-size:15px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(prettyName(filename))}</div>` +
+    `<div style="font-size:13px;color:var(--text3);margin-top:2px">Artifact</div>` +
     `</div></div></div>`
   );
+}
+
+/** "sky-catch.html" → "Sky Catch" */
+function prettyName(filename: string): string {
+  const base = filename.replace(/\.[^.]+$/, '');
+  const words = base.replace(/[-_]+/g, ' ').trim();
+  if (!words) return filename;
+  return words.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 /** Languages that are commands/terminal output — never compact these into cards */
@@ -219,7 +212,7 @@ function renderMarkdown(text: string): string {
   // Inline code
   html = html.replace(
     /`([^`]+)`/g,
-    '<code style="background:var(--bg4);color:var(--text);padding:1px 6px;border-radius:4px;font-size:12px;font-family:monospace">$1</code>',
+    '<code style="background:var(--bg4);color:var(--text);padding:2px 6px;border-radius:6px;font-size:0.86em;font-family:monospace">$1</code>',
   );
 
   // Bold
@@ -323,7 +316,7 @@ function renderInlineMarkdown(text: string): string {
   // Inline code
   html = html.replace(
     /`([^`]+)`/g,
-    '<code style="background:var(--bg4);color:var(--text);padding:1px 6px;border-radius:4px;font-size:12px;font-family:monospace">$1</code>',
+    '<code style="background:var(--bg4);color:var(--text);padding:2px 6px;border-radius:6px;font-size:0.86em;font-family:monospace">$1</code>',
   );
 
   // Bold
@@ -386,7 +379,7 @@ function enhanceMarkedHtml(html: string): string {
   // Style inline code
   enhanced = enhanced.replace(
     /<code>([^<]+)<\/code>/g,
-    '<code style="background:var(--bg4);color:var(--text);padding:1px 6px;border-radius:4px;font-size:12px;font-family:monospace">$1</code>',
+    '<code style="background:var(--bg4);color:var(--text);padding:2px 6px;border-radius:6px;font-size:0.86em;font-family:monospace">$1</code>',
   );
 
   // Add error handlers to all images — broken images show a placeholder instead of a broken icon

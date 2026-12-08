@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { IconChat, IconProjects, IconArtifacts, IconNewChat, IconStar, IconSettings } from './Icons';
+import { IconChat, IconProjects, IconArtifacts, IconNewChat, IconSettings } from './Icons';
 import { PuterResourceBar } from '@/components/chat/PuterResourceBar';
 import { QuotaCountdown } from '@/components/chat/QuotaCountdown';
+import { FloatingMenu, FloatingMenuItem } from '@/components/FloatingMenu';
+import { useLongPress } from '@/hooks/useLongPress';
 import { useApp } from '@/context/AppContext';
 import * as chatService from '@/services/chatService';
 
@@ -41,11 +43,16 @@ export function Sidebar({
   const initials = (userName || 'G').slice(0, 2).toUpperCase();
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [hoveredSidebar, setHoveredSidebar] = useState(false);
+  const [pinnedOpen, setPinnedOpen] = useState(true);
   const isDesktop = window.innerWidth >= 768;
-  // Drawer mode: never use collapsed icon rail
-  const effectivelyCollapsed = false;
   const [renameValue, setRenameValue] = useState('');
   const renameInputRef = useRef<HTMLInputElement>(null);
+  const [chatMenu, setChatMenu] = useState<{ chatId: string; x: number; y: number } | null>(null);
+  const pressedChatRef = useRef<string | null>(null);
+  const { handlers: pressHandlers, consume: consumePress } = useLongPress((point) => {
+    const chatId = pressedChatRef.current;
+    if (chatId) setChatMenu({ chatId, x: point.x, y: point.y });
+  });
 
   useEffect(() => {
     if (renamingId && renameInputRef.current) {
@@ -66,9 +73,8 @@ export function Sidebar({
   }, [hoveredSidebar, autoExpand, collapsed, onToggleCollapse]);
 
   // Separate starred and unstarred chats, sort by updatedAt descending
-  const starred = chats.filter(c => c.starred).sort((a, b) => b.updatedAt - a.updatedAt);
-  const unstarred = chats.filter(c => !c.starred).sort((a, b) => b.updatedAt - a.updatedAt);
-  const orderedChats = [...starred, ...unstarred];
+  const pinned = chats.filter(c => c.starred).sort((a, b) => b.updatedAt - a.updatedAt);
+  const recents = chats.filter(c => !c.starred).sort((a, b) => b.updatedAt - a.updatedAt);
 
   function handleSelectChat(sessionId: string) {
     // When incognito is active, block navigation to normal chat sessions
@@ -83,8 +89,8 @@ export function Sidebar({
     if (window.innerWidth <= 1024) onToggle?.();
   }
 
-  async function handleDeleteChat(e: React.MouseEvent, sessionId: string) {
-    e.stopPropagation();
+  async function handleDeleteChat(e: React.MouseEvent | undefined, sessionId: string) {
+    e?.stopPropagation();
     const chat = chats.find(c => c.id === sessionId);
     const title = chat?.title || 'this chat';
     if (!confirm(`Delete "${title}"?`)) return;
@@ -99,8 +105,8 @@ export function Sidebar({
     }
   }
 
-  function handleStartRename(e: React.MouseEvent, sessionId: string, title: string) {
-    e.stopPropagation();
+  function handleStartRename(e: React.MouseEvent | undefined, sessionId: string, title: string) {
+    e?.stopPropagation();
     setRenamingId(sessionId);
     setRenameValue(title);
   }
@@ -122,8 +128,8 @@ export function Sidebar({
     }
   }
 
-  async function handleToggleStar(e: React.MouseEvent, sessionId: string) {
-    e.stopPropagation();
+  async function handleToggleStar(e: React.MouseEvent | undefined, sessionId: string) {
+    e?.stopPropagation();
     try {
       const nowStarred = await chatService.toggleFavorite(sessionId);
       await actions.loadChats();
@@ -155,13 +161,113 @@ export function Sidebar({
     if (window.innerWidth <= 1024) onToggle?.();
   }
 
-  const navItems: Array<{ view: string; label: string; icon: React.ReactNode; shortcut?: string }> = [
-    { view: 'chat', label: 'Chats', icon: <IconChat /> },
-    { view: 'projects', label: 'Projects', icon: <IconProjects /> },
-    { view: 'artifacts', label: 'Artifacts', icon: <IconArtifacts /> },
+  const navItems: Array<{ view: string; label: string; icon: React.ReactNode }> = [
+    { view: 'chat', label: 'Chats', icon: <IconChat className="w-[19px] h-[19px]" /> },
+    { view: 'projects', label: 'Projects', icon: <IconProjects className="w-[19px] h-[19px]" /> },
+    { view: 'artifacts', label: 'Artifacts', icon: <IconArtifacts className="w-[19px] h-[19px]" /> },
   ];
 
   const currentSessionId = chatService.getCurrentSessionId();
+
+  function renderChatRow(chat: (typeof chats)[number]) {
+    const isActive = chat.id === currentSessionId;
+    const isRenaming = renamingId === chat.id;
+    return (
+      <div
+        key={chat.id}
+        className={`flex items-center gap-2.5 px-3 py-2.5 mx-2 rounded-[10px] cursor-pointer transition-colors group/chat ${
+          isActive
+            ? 'bg-bg-3 text-text'
+            : 'text-text2 hover:bg-bg-3/60 hover:text-text'
+        }`}
+        onClick={() => {
+          if (consumePress()) return;
+          handleSelectChat(chat.id);
+        }}
+        {...pressHandlers}
+        onPointerDown={(e) => {
+          pressedChatRef.current = chat.id;
+          pressHandlers.onPointerDown(e);
+        }}
+        onPointerUp={(e) => {
+          pressHandlers.onPointerUp(e);
+          pressedChatRef.current = null;
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          setChatMenu({ chatId: chat.id, x: e.clientX, y: e.clientY });
+        }}
+      >
+        <IconChat className="w-[17px] h-[17px] shrink-0 text-text3" />
+
+        {/* Title / Rename input */}
+        <div className="flex-1 min-w-0">
+          {isRenaming ? (
+            <input
+              ref={renameInputRef}
+              className="w-full bg-bg-3 border border-border2 rounded-[6px] px-1.5 py-0.5 text-[13px] text-text outline-none"
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              onBlur={() => handleFinishRename(chat.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleFinishRename(chat.id);
+                } else if (e.key === 'Escape') {
+                  setRenamingId(null);
+                }
+              }}
+              onClick={(e) => e.stopPropagation()}
+            />
+          ) : (
+            <div className="text-[14px] font-medium overflow-hidden whitespace-nowrap text-ellipsis">
+              {chat.title}
+            </div>
+          )}
+        </div>
+
+        {/* Actions (visible on hover) */}
+        {!isRenaming && (
+          <div
+            className="hidden md:flex gap-0.5 opacity-0 group-hover/chat:opacity-100 transition-all duration-200 flex-shrink-0"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <button
+              className={`w-6 h-6 rounded-[5px] flex items-center justify-center transition-all duration-150 active:scale-90 ${
+                chat.starred
+                  ? 'text-accent'
+                  : 'text-text3 hover:bg-bg-4 hover:text-text'
+              }`}
+              onClick={(e) => handleToggleStar(e, chat.id)}
+              title={chat.starred ? 'Unpin' : 'Pin'}
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z" />
+              </svg>
+            </button>
+            <button
+              className="w-6 h-6 rounded-[5px] flex items-center justify-center text-text3 hover:bg-bg-4 hover:text-text transition-all duration-150 active:scale-90"
+              onClick={(e) => handleStartRename(e, chat.id, chat.title)}
+              title="Rename"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z" />
+              </svg>
+            </button>
+            <button
+              className="w-6 h-6 rounded-[5px] flex items-center justify-center text-text3 hover:bg-[rgba(239,68,68,0.15)] hover:text-danger transition-all duration-150 active:scale-90"
+              onClick={(e) => handleDeleteChat(e, chat.id)}
+              title="Delete"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+              </svg>
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -185,30 +291,17 @@ export function Sidebar({
           minWidth: 'min(85vw, 320px)',
         } as React.CSSProperties}
       >
-        {/* Header section — logo + brand + new chat + nav */}
-        <div className="px-3 py-3 border-b border-border flex-shrink-0">
+        {/* Header section — brand + nav */}
+        <div className="px-2.5 pt-4 pb-1 flex-shrink-0">
           {/* Brand */}
-          <div className={`flex items-center ${effectivelyCollapsed ? 'justify-center' : 'gap-2.5'} mb-3 px-1`}>
-            <span className={`text-[17px] font-semibold italic text-text tracking-tight transition-opacity duration-200 ${effectivelyCollapsed ? 'absolute opacity-0 overflow-hidden pointer-events-none' : 'opacity-100'}`}>
+          <div className="px-3 pb-1">
+            <span className="text-[23px] font-semibold tracking-[-0.02em] text-text">
               Retrai
             </span>
           </div>
 
-          {/* New Chat button - icon only when collapsed */}
-          <button
-            className={`w-full flex items-center justify-center ${effectivelyCollapsed ? 'px-0 py-2' : 'gap-2.5 px-2.5 py-2'} rounded-[8px] transition-all duration-150 group/new-chat text-[13px] font-medium text-text2 hover:bg-accent-bg hover:text-accent`}
-            onClick={onNewChat}
-            title="New Chat"
-          >
-            <IconNewChat className="flex-shrink-0 transition-transform duration-200 group-hover/new-chat:scale-110 group-hover/new-chat:rotate-[-4deg]" />
-            <span className={`transition-opacity duration-200 ${effectivelyCollapsed ? 'absolute opacity-0 overflow-hidden pointer-events-none' : 'opacity-100'}`}>New Chat</span>
-            <kbd className={`ml-auto text-[9px] px-1.5 py-0.5 rounded-[3px] bg-bg-3 text-text3 border border-border transition-all duration-200 ${effectivelyCollapsed ? 'absolute opacity-0 overflow-hidden pointer-events-none' : 'opacity-0 group/new-chat:opacity-100'} font-mono`}>
-              ⌘N
-            </kbd>
-          </button>
-
           {/* Nav items */}
-          <nav className="mt-2 flex flex-col gap-0.5">
+          <nav className="mt-3 flex flex-col gap-0.5">
             {navItems.map((item) => {
               const to = item.view === 'chat' ? '/conversations' : `/${item.view}`;
               const isActive = location.pathname === to ||
@@ -217,28 +310,17 @@ export function Sidebar({
                 <Link
                   key={item.view}
                   to={to}
-                  className={`w-full flex items-center ${effectivelyCollapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'} py-2 rounded-[7px] text-[13px] font-medium transition-all duration-150 group ${
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-[15.5px] font-medium transition-colors duration-150 ${
                     isActive
-                      ? 'bg-accent-bg text-accent'
-                      : 'text-text2 hover:bg-bg-3 hover:text-text'
+                      ? 'bg-bg-3 text-text'
+                      : 'text-text2 hover:bg-bg-3/60 hover:text-text'
                   }`}
                   onClick={() => {
                     if (window.innerWidth < 768) onToggle?.();
                   }}
-                  title={effectivelyCollapsed ? item.label : undefined}
                 >
-                  <span className="flex-shrink-0 transition-transform duration-200 group-hover:translate-x-0.5">{item.icon}</span>
-                  <span className={`transition-all duration-200 ${effectivelyCollapsed ? 'absolute opacity-0 overflow-hidden pointer-events-none' : 'opacity-100'}`}>{item.label}</span>
-                  {item.view === 'chat' && !effectivelyCollapsed && (
-                    <span className="ml-auto text-[10px] text-text3 bg-bg-3 px-1.5 py-0.5 rounded-[4px]">
-                      {state.chats.length}
-                    </span>
-                  )}
-                  {item.shortcut && (
-                    <kbd className="ml-auto text-[9px] px-1.5 py-0.5 rounded-[3px] bg-bg-3 text-text3/60 border border-border font-mono">
-                      {item.shortcut}
-                    </kbd>
-                  )}
+                  <span className="flex-shrink-0">{item.icon}</span>
+                  <span>{item.label}</span>
                 </Link>
               );
             })}
@@ -246,45 +328,37 @@ export function Sidebar({
         </div>
 
         {/* Chat list in sidebar */}
-        {!effectivelyCollapsed && (
-          <div className="flex flex-col flex-1 overflow-hidden border-t border-border/40">
-            {/* Guest banner — sign in prompt */}
-            {state.isGuest && (
-              <div className="px-3 pt-2 pb-1">
-                <div className="rounded-[8px] bg-accent-bg/60 border border-accent/20 px-3 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="text-accent shrink-0">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
-                    </svg>
-                    <span className="text-[11px] text-text2 leading-relaxed">
-                      Sign in to save your conversations
-                    </span>
-                  </div>
-                  <button
-                    className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:text-accent2 transition-colors"
-                    onClick={async () => {
-                      await actions.signIn();
-                      if (window.innerWidth < 768) onToggle?.();
-                    }}
-                  >
-                    Sign in
-                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
-                    </svg>
-                  </button>
+        <div className="flex flex-col flex-1 overflow-hidden">
+          {/* Guest banner — sign in prompt */}
+          {state.isGuest && (
+            <div className="px-2.5 pt-3">
+              <div className="rounded-[10px] bg-bg-3/70 px-3 py-2.5">
+                <div className="flex items-center gap-2">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="text-accent shrink-0">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />
+                  </svg>
+                  <span className="text-[12px] text-text2 leading-relaxed">
+                    Sign in to save your conversations
+                  </span>
                 </div>
-              </div>
-            )}
-            {/* Conversations header */}
-            <div className="px-4 pt-3 pb-1">
-              <div className="flex items-center gap-2">
-                <div className="flex-1 h-px bg-border/40"></div>
-                <span className="text-[10px] font-semibold uppercase tracking-widest text-text3/40 flex-shrink-0">Conversations</span>
-                <div className="flex-1 h-px bg-border/40"></div>
+                <button
+                  className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-medium text-accent hover:text-accent2 transition-colors"
+                  onClick={async () => {
+                    await actions.signIn();
+                    if (window.innerWidth < 768) onToggle?.();
+                  }}
+                >
+                  Sign in
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" />
+                  </svg>
+                </button>
               </div>
             </div>
-            <div className="flex-1 overflow-y-auto overflow-x-hidden">
-            {orderedChats.length === 0 && (
+          )}
+
+          <div className="flex-1 overflow-y-auto overflow-x-hidden mt-3">
+            {chats.length === 0 && (
               <div className="px-5 py-8 text-center">
                 <div className="text-[13px] text-text2 font-medium mb-1">No conversations yet</div>
                 <div className="text-[11px] text-text3 leading-relaxed">
@@ -292,106 +366,54 @@ export function Sidebar({
                 </div>
               </div>
             )}
-            {orderedChats.map((chat) => {
-              const isActive = chat.id === currentSessionId;
-              const isRenaming = renamingId === chat.id;
-              return (
-                <div
-                  key={chat.id}
-                  className={`flex items-center gap-1.5 px-3 py-2 mx-2 rounded-[7px] cursor-pointer transition-colors group/chat ${
-                    isActive
-                      ? 'bg-accent-bg text-text'
-                      : 'text-text2 hover:bg-bg-3 hover:text-text'
-                  }`}
-                  onClick={() => handleSelectChat(chat.id)}
+
+            {/* Pinned */}
+            {pinned.length > 0 && (
+              <>
+                <button
+                  className="w-full flex items-center justify-between px-4 pt-1 pb-1.5 text-[12px] font-medium text-text3 hover:text-text2 transition-colors"
+                  onClick={() => setPinnedOpen(v => !v)}
                 >
-                  {/* Star icon */}
-                  <button
-                    className={`w-4 h-4 flex-shrink-0 flex items-center justify-center rounded-[3px] transition-all duration-150 ${
-                      chat.starred
-                        ? 'text-accent opacity-100'
-                        : 'text-text3 opacity-0 group-hover/chat:opacity-40 hover:opacity-100'
-                    }`}
-                    onClick={(e) => handleToggleStar(e, chat.id)}
-                    title={chat.starred ? 'Unfavorite' : 'Favorite'}
+                  <span>Pinned</span>
+                  <svg
+                    className={`transition-transform duration-200 ${pinnedOpen ? '' : '-rotate-90'}`}
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
                   >
-                    <IconStar className="transition-transform duration-200 hover:scale-110 hover:rotate-[15deg]" />
-                  </button>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m18 15-6-6-6 6" />
+                  </svg>
+                </button>
+                {pinnedOpen && pinned.map(renderChatRow)}
+              </>
+            )}
 
-                  {/* Title / Rename input */}
-                  <div className="flex-1 min-w-0">
-                    {isRenaming ? (
-                      <input
-                        ref={renameInputRef}
-                        className="w-full bg-bg-3 border border-border2 rounded-[4px] px-1.5 py-0.5 text-[12px] text-text outline-none"
-                        value={renameValue}
-                        onChange={(e) => setRenameValue(e.target.value)}
-                        onBlur={() => handleFinishRename(chat.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleFinishRename(chat.id);
-                          } else if (e.key === 'Escape') {
-                            setRenamingId(null);
-                          }
-                        }}
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    ) : (
-                      <div className="text-[12.5px] font-medium overflow-hidden whitespace-nowrap text-ellipsis">
-                        {chat.title}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Actions (visible on hover) */}
-                  {!isRenaming && (
-                    <div className="flex gap-0.5 opacity-0 group-hover/chat:opacity-100 transition-all duration-200 flex-shrink-0">
-                      <button
-                        className="w-5 h-5 rounded-[4px] flex items-center justify-center text-text3 hover:bg-bg-4 hover:text-text transition-all duration-150 active:scale-90"
-                        onClick={(e) => handleStartRename(e, chat.id, chat.title)}
-                        title="Rename"
-                      >
-                        <svg className="transition-transform duration-200 hover:rotate-[-8deg]" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z" />
-                        </svg>
-                      </button>
-                      <button
-                        className="w-5 h-5 rounded-[4px] flex items-center justify-center text-text3 hover:bg-[rgba(239,68,68,0.15)] hover:text-danger transition-all duration-150 active:scale-90"
-                        onClick={(e) => handleDeleteChat(e, chat.id)}
-                        title="Delete"
-                      >
-                        <svg className="transition-transform duration-200 hover:rotate-[8deg]" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-                        </svg>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            }            )}
+            {/* Recents */}
+            {recents.length > 0 && (
+              <div className="px-4 pt-4 pb-1.5 text-[12px] font-medium text-text3">
+                Recents
+              </div>
+            )}
+            {recents.map(renderChatRow)}
 
             {/* ── Incognito Sessions ── */}
             {state.incognitoSessions.length > 0 && (
               <>
-                <div className="px-4 pt-4 pb-1">
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 h-px bg-[rgba(249,115,22,0.2)]"></div>
-                    <span className="text-[10px] font-semibold uppercase tracking-widest text-[#f97316]/60 flex-shrink-0 flex items-center gap-1">
-                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
-                      </svg>
-                      Incognito
-                    </span>
-                    <div className="flex-1 h-px bg-[rgba(249,115,22,0.2)]"></div>
-                  </div>
+                <div className="px-4 pt-4 pb-1.5 flex items-center gap-2 text-[12px] font-medium text-[#f97316]/80">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88" />
+                  </svg>
+                  <span>Incognito</span>
                 </div>
                 {state.incognitoSessions.map(({ sessionId, title }) => {
                   const isActive = sessionId === currentSessionId;
                   return (
                     <div
                       key={sessionId}
-                      className={`flex items-center gap-1.5 px-3 py-2 mx-2 rounded-[7px] cursor-pointer transition-colors group/incognito ${
+                      className={`flex items-center gap-2.5 px-3 py-2.5 mx-2 rounded-[10px] cursor-pointer transition-colors group/incognito ${
                         isActive
                           ? 'bg-[rgba(249,115,22,0.12)] text-text border border-[rgba(249,115,22,0.2)]'
                           : 'text-text3 hover:bg-[rgba(249,115,22,0.06)] hover:text-text2 border border-transparent'
@@ -400,8 +422,8 @@ export function Sidebar({
                     >
                       {/* Incognito eye icon */}
                       <svg
-                        width="14"
-                        height="14"
+                        width="17"
+                        height="17"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -413,7 +435,7 @@ export function Sidebar({
 
                       {/* Title */}
                       <div className="flex-1 min-w-0">
-                        <div className="text-[12.5px] font-medium overflow-hidden whitespace-nowrap text-ellipsis">
+                        <div className="text-[14px] font-medium overflow-hidden whitespace-nowrap text-ellipsis">
                           {title}
                         </div>
                       </div>
@@ -427,71 +449,66 @@ export function Sidebar({
                 })}
               </>
             )}
-            </div>
           </div>
-        )}
-
-        {/* Spacer — pushes profile to the bottom when collapsed */}
-        {effectivelyCollapsed && <div className="flex-1 min-h-0" />}
+        </div>
 
         {/* Puter Resources (collapsed item) */}
         <div className="px-2 pb-2">
           <PuterResourceBar />
         </div>
 
-        {/* Bottom — user profile & settings */}
-        <div className="px-3 py-2.5 border-t border-border flex-shrink-0">
-          <div className={`flex items-center ${effectivelyCollapsed ? 'flex-col gap-3' : 'justify-between'}`}>
+        {/* Bottom — user profile, settings & new chat */}
+        <div className="px-2.5 py-3 border-t border-border flex-shrink-0">
+          <div className="flex items-center gap-2">
             {/* User info / Settings trigger */}
-            <div className={`flex items-center ${effectivelyCollapsed ? 'flex-col gap-1' : 'gap-2.5'} flex-1 min-w-0`}>
-              <div
-                className={`${effectivelyCollapsed ? 'w-9 h-9 rounded-full' : 'w-8 h-8 rounded-[8px]'} bg-accent flex items-center justify-center font-bold text-[11px] text-white cursor-pointer hover:opacity-85 transition-opacity flex-shrink-0 overflow-hidden`}
-                onClick={onSettings}
-                title={effectivelyCollapsed ? 'Settings' : undefined}
-              >
-                {avatarUrl ? (
-                  <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
-                ) : (
-                  initials
-                )}
+            <div
+              className="w-8 h-8 rounded-full bg-accent flex items-center justify-center font-bold text-[11px] text-white cursor-pointer hover:opacity-85 transition-opacity flex-shrink-0 overflow-hidden"
+              onClick={onSettings}
+              title="Settings"
+            >
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+              ) : (
+                initials
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-[13px] font-semibold text-text overflow-hidden whitespace-nowrap text-ellipsis">
+                {userName || 'Guest'}
               </div>
-              <div className={`${effectivelyCollapsed ? 'text-center' : 'flex-1 min-w-0'} transition-all duration-200 ${effectivelyCollapsed ? 'opacity-100' : ''}`}>
-                {!effectivelyCollapsed && (
+              <div className="flex items-center gap-1.5 text-[11px] text-text3">
+                <span>Free Plan</span>
+                {state.quotaCountdown && (
                   <>
-                    <div className="text-[12px] font-semibold text-text overflow-hidden whitespace-nowrap text-ellipsis">
-                      {userName || 'Guest'}
-                    </div>
-                    <div className="text-[10px] text-text3">Free Plan</div>
+                    <span className="text-text3/40">·</span>
+                    <QuotaCountdown
+                      hasApiData={state.quotaCountdown.hasApiData}
+                      creditsUsed={state.quotaCountdown.creditsUsed}
+                      creditsTotal={state.quotaCountdown.creditsTotal}
+                      initialMsUntilReset={state.quotaCountdown.msUntilReset}
+                    />
                   </>
                 )}
               </div>
             </div>
 
-            {/* Resets in countdown */}
-            {state.quotaCountdown && !state.quotaCountdown.creditsTotal && null}
-            {state.quotaCountdown && (
-              <div className="text-[10px] text-text3 font-mono px-1">
-                <QuotaCountdown
-                  hasApiData={state.quotaCountdown.hasApiData}
-                  creditsUsed={state.quotaCountdown.creditsUsed}
-                  creditsTotal={state.quotaCountdown.creditsTotal}
-                  initialMsUntilReset={state.quotaCountdown.msUntilReset}
-                />
-              </div>
-            )}
+            {/* Settings button */}
+            <button
+              className="w-8 h-8 rounded-full flex items-center justify-center text-text2 bg-bg-3 hover:bg-bg-4 hover:text-text transition-colors flex-shrink-0"
+              onClick={onSettings}
+              title="Settings"
+            >
+              <IconSettings className="w-[16px] h-[16px]" />
+            </button>
 
-            {/* Settings button - hidden when collapsed (avatar acts as trigger) */}
-            {!effectivelyCollapsed && (
-              <div className="flex-shrink-0">
-                <button
-                  className="w-7 h-7 rounded-[6px] flex items-center justify-center text-text3 hover:bg-bg-3 hover:text-text transition-colors"
-                  onClick={onSettings}
-                  title="Settings"
-                >
-                  <IconSettings />
-                </button>
-              </div>
-            )}
+            {/* New chat */}
+            <button
+              className="w-9 h-9 rounded-full flex items-center justify-center bg-text text-bg hover:opacity-85 transition-opacity flex-shrink-0"
+              onClick={onNewChat}
+              title="New Chat (⌘N)"
+            >
+              <IconNewChat className="w-[18px] h-[18px]" />
+            </button>
           </div>
         </div>
       </aside>
@@ -511,6 +528,46 @@ export function Sidebar({
           </svg>
         </button>
       )}
+
+      {/* Long-press / right-click menu for a chat row */}
+      {chatMenu && (() => {
+        const chat = chats.find((c) => c.id === chatMenu.chatId);
+        if (!chat) return null;
+        const close = () => setChatMenu(null);
+        return (
+          <FloatingMenu x={chatMenu.x} y={chatMenu.y} onClose={close}>
+            <FloatingMenuItem
+              label={chat.starred ? 'Unpin' : 'Pin'}
+              onClick={() => { close(); handleToggleStar(undefined, chat.id); }}
+              icon={
+                <svg viewBox="0 0 24 24" fill={chat.starred ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.8}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z" />
+                </svg>
+              }
+            />
+            <FloatingMenuItem
+              label="Rename"
+              onClick={() => { close(); handleStartRename(undefined, chat.id, chat.title); }}
+              icon={
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z" />
+                </svg>
+              }
+            />
+            <div className="my-1 h-px bg-border mx-2" />
+            <FloatingMenuItem
+              label="Delete"
+              danger
+              onClick={() => { close(); handleDeleteChat(undefined, chat.id); }}
+              icon={
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                </svg>
+              }
+            />
+          </FloatingMenu>
+        );
+      })()}
     </div>
   );
 }

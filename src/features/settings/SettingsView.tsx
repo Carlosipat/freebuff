@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import type { ReactNode } from 'react';
 import { useApp } from '@/context/AppContext';
 import { IconDelete, IconSignOut } from '@/components/Icons';
 import { getDisplayName, getEmail, getUid } from '@/services/authService';
@@ -24,6 +25,58 @@ function Kbd({ children }: { children: string }) {
   );
 }
 
+type SettingsNavIconName = 'profile' | 'billing' | 'privacy' | 'general' | 'capabilities' | 'mcp' | 'puter' | 'shortcuts';
+
+function SettingsSectionLabel({ children }: { children: ReactNode }) {
+  return <div className="px-4 mt-7 mb-2 text-[13px] font-medium text-text3">{children}</div>;
+}
+
+function SettingsCard({ children }: { children: ReactNode }) {
+  return (
+    <div className="rounded-[16px] bg-bg-2 border border-border overflow-hidden divide-y divide-border">
+      {children}
+    </div>
+  );
+}
+
+function SettingsNavIcon({ name }: { name: SettingsNavIconName }) {
+  const paths: Record<SettingsNavIconName, ReactNode> = {
+    profile: <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.25a7.5 7.5 0 0 1 15 0" />,
+    billing: <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 8.25h19.5M2.25 9.75h19.5m-16.5 5.25h5.25m-5.25 2.25h3M3.75 4.5h16.5a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H3.75a1.5 1.5 0 0 1-1.5-1.5V6a1.5 1.5 0 0 1 1.5-1.5Z" />,
+    privacy: <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751A11.96 11.96 0 0 1 12 2.714Z" />,
+    general: <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 18H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0m-9.75 0H9" />,
+    capabilities: <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456Z" />,
+    mcp: <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />,
+    puter: <path strokeLinecap="round" strokeLinejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75" />,
+    shortcuts: <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75A1.5 1.5 0 0 1 5.25 5.25h13.5a1.5 1.5 0 0 1 1.5 1.5v10.5a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5V6.75ZM6.75 9h.008v.008H6.75V9Zm3 0h.008v.008H9.75V9Zm3 0h.008v.008h-.008V9Zm3 0h.008v.008h-.008V9Zm3 0h.008v.008h-.008V9ZM6.75 12h.008v.008H6.75V12Zm3 0h.008v.008H9.75V12Zm3 0h.008v.008h-.008V12Zm3 0h.008v.008h-.008V12Zm3 0h.008v.008h-.008V12ZM6.75 15h10.5" />,
+  };
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7}>
+      {paths[name]}
+    </svg>
+  );
+}
+
+function SettingsNavRow({ label, icon, onClick, highlight }: {
+  label: string;
+  icon: SettingsNavIconName;
+  onClick: () => void;
+  highlight?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      data-highlight={highlight ? 'true' : undefined}
+      className="w-full flex items-center gap-4 px-4 min-h-[60px] text-left transition-colors hover:bg-bg-3/60 active:bg-bg-3"
+    >
+      <span className="w-5 h-5 flex items-center justify-center text-text2 flex-shrink-0">
+        <SettingsNavIcon name={icon} />
+      </span>
+      <span className="flex-1 text-[16px] text-text">{label}</span>
+    </button>
+  );
+}
+
 export function SettingsView() {
   const { state, actions } = useApp();
   const { settings, user, isAuthenticated, profilePicUrl } = state;
@@ -40,12 +93,10 @@ export function SettingsView() {
   const [editedMemory, setEditedMemory] = useState('');
   const [memoriesLoading, setMemoriesLoading] = useState(false);
   const [appVersion] = useState('3.0.0');
-  // Read initial section from sessionStorage (set by profile/settings buttons before navigation)
   const validSections = ['general', 'account', 'privacy', 'billing', 'capabilities', 'mcp', 'puter', 'shortcuts'] as const;
   type SectionType = typeof validSections[number] | null;
-  const rawSection = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('retrai-settings-section') : null;
-  const hashSection = typeof window !== 'undefined' ? window.location.hash.match(/^#\/settings\/(.+)$/)?.[1] : null;
-  const initialSection: SectionType = (rawSection && (validSections as readonly string[]).includes(rawSection) ? rawSection : hashSection && (validSections as readonly string[]).includes(hashSection) ? hashSection : null) as SectionType;
+  // Settings always opens on the list. A section opens only when the user taps it.
+  const initialSection: SectionType = null;
   const [openSection, setOpenSection] = useState<SectionType>(initialSection);
   const profileDirty = useMemo(() => (
     displayName !== (settings.displayName || getDisplayName()) ||
@@ -122,15 +173,16 @@ export function SettingsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings, openSection, profileDirty]);
 
-  // Clear the session storage flag after reading it, and keep the URL in sync
-  // with a deep-linked section so browser back returns to the list.
+  // Drop a section left over from an earlier visit so the list is the default page.
   useEffect(() => {
     if (typeof sessionStorage !== 'undefined') {
       sessionStorage.removeItem('retrai-settings-section');
     }
-    if (initialSection) {
-      try { window.history.replaceState(null, '', `#/settings/${initialSection}`); } catch { /* ignore */ }
-    }
+    try {
+      if (/^#\/settings\/.+/.test(window.location.hash)) {
+        window.history.replaceState(null, '', '#/settings');
+      }
+    } catch { /* ignore */ }
   }, []);
   const [mcpServers, setMcpServers] = useState<McpServerStatus[]>([]);
   const [mcpToolCount, setMcpToolCount] = useState(0);
@@ -147,6 +199,12 @@ export function SettingsView() {
   const [settingsSearch, setSettingsSearch] = useState('');
   const [countdown, setCountdown] = useState<{ action: 'chat' | 'all'; seconds: number } | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const settingsScrollRef = useRef<HTMLDivElement>(null);
+
+  // Every drill-down starts at the top of the pane
+  useEffect(() => {
+    if (settingsScrollRef.current) settingsScrollRef.current.scrollTop = 0;
+  }, [openSection]);
 
   function cancelCountdown() {
     if (countdownRef.current) {
@@ -501,6 +559,7 @@ export function SettingsView() {
     mcp: 'mcp servers model context protocol tools sse connect disconnect add server',
     puter: 'puter resources storage chats artifacts kv keys storage tracker',
     shortcuts: 'shortcuts keyboard shortcuts keys new conversation settings sidebar search',
+    appearance: 'appearance color mode theme light dark system',
   };
 
   const sectionMatches = useMemo(() => {
@@ -592,17 +651,49 @@ export function SettingsView() {
         }
         .settings-slide-in { animation: settingsSlideIn 200ms ease-out; }
       `}</style>
-      <div className="p-8 overflow-y-auto flex-1 min-h-0" style={{ maxWidth: '720px' }}>
-        <div className="view-header flex items-center justify-between mb-4">
-          <div className="view-title text-[22px] font-bold tracking-tight">Settings</div>
-          <div className="flex items-center gap-2 text-[11px] text-text3">
-            <Kbd>⌘/</Kbd> <span className="text-text3/60">for shortcuts</span>
+      <div ref={settingsScrollRef} className="px-4 sm:px-8 py-4 sm:py-6 overflow-y-auto flex-1 min-h-0 w-full mx-auto" style={{ maxWidth: '720px' }}>
+        {openSection === null && (
+          <div className="view-header flex items-center justify-between mb-5">
+            <h1 className="view-title text-[30px] sm:text-[32px] font-bold tracking-tight">Settings</h1>
+            <button
+              onClick={() => openSettingsSection('shortcuts')}
+              className="w-9 h-9 rounded-full bg-bg-3 flex items-center justify-center text-text2 hover:text-text transition-colors flex-shrink-0"
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7}>
+                <circle cx="12" cy="12" r="9" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 11v5m0-8h.01" />
+              </svg>
+            </button>
           </div>
-        </div>
+        )}
 
-        {openSection === null && (<>
-        {/* Search bar */}
-        <div className="relative mb-5">
+
+        {openSection === null ? (
+          <div className="max-w-[640px] mx-auto w-full">
+            {/* Signed-in account summary */}
+            <div className="rounded-[16px] bg-bg-2 border border-border px-4 min-h-[60px] flex items-center justify-between gap-3 mb-4">
+              <span className="text-[16px] font-semibold text-text truncate">{getEmail() || 'Not signed in'}</span>
+              <span className="flex-shrink-0 px-3 py-1 rounded-full bg-text text-bg text-[12px] font-semibold">Free</span>
+            </div>
+
+            {/* Upgrade card */}
+            <div className="rounded-[16px] bg-bg-2 border border-border px-5 py-5 mb-6">
+              <div className="text-[18px] font-semibold text-text">Want more Retrai?</div>
+              <p className="text-[14px] text-text2 mt-1.5 leading-snug max-w-[280px]">
+                Upgrade for more usage and capabilities.
+              </p>
+              <button
+                onClick={() => openSettingsSection('billing')}
+                className="mt-4 h-9 px-5 rounded-full bg-text text-bg text-[14px] font-semibold hover:opacity-90 transition-opacity active:scale-[0.98]"
+              >
+                Upgrade
+              </button>
+            </div>
+
+            {/* Search bar */}
+            <div className="relative mt-6">
           <div className="absolute left-3 top-1/2 -translate-y-1/2 text-text3 pointer-events-none">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
@@ -611,7 +702,7 @@ export function SettingsView() {
           <input
             type="text"
             placeholder="Search settings…"
-            className="w-full bg-bg-3 border border-border rounded-[10px] pl-9 pr-9 py-2.5 text-[13px] text-text placeholder:text-text3 outline-none transition-colors focus:border-accent focus:ring-1 focus:ring-accent/20"
+            className="w-full bg-bg-2 border border-border rounded-full pl-9 pr-9 py-2.5 text-[14px] text-text placeholder:text-text3 outline-none transition-colors focus:border-accent focus:ring-1 focus:ring-accent/20"
             value={settingsSearch}
             onChange={(e) => setSettingsSearch(e.target.value)}
           />
@@ -636,86 +727,129 @@ export function SettingsView() {
             </svg>
             <p className="text-[14px] mb-1 text-text2">No matching settings</p>
             <span className="text-[12px]">Try a different search term</span>
-            <button
-              className="block mx-auto mt-3 text-[12px] text-accent hover:text-accent2 underline underline-offset-2"
-              onClick={() => setSettingsSearch('')}
-            >
-              Clear search
-            </button>
           </div>
-        )}
-        </>)}
-
-        {openSection === null ? (
-          <div className="max-w-[640px] mx-auto w-full">
-            {/* Profile card */}
-            <div className="bg-bg-2 border border-border rounded-[16px] p-4 flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 rounded-full bg-accent flex items-center justify-center text-white font-bold text-[18px] flex-shrink-0">
-                {initials}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="text-[15px] font-semibold text-text truncate">{displayName || 'User'}</div>
-                <div className="text-[12px] text-text3">Free Plan</div>
-              </div>
-            </div>
+            )}
 
             {/* Account group */}
-            <div className="text-[11px] font-semibold text-text3 uppercase tracking-wider mb-2">Account</div>
-            <div className="flex flex-col gap-2 mb-6">
-              {([
-                { id: 'account', label: 'Profile', icon: '👤' },
-                { id: 'billing', label: 'Billing', icon: '💳' },
-                { id: 'privacy', label: 'Privacy', icon: '🔒' },
-              ] as const).filter((row) => !isSearchActive || sectionMatches[row.id]).map((row) => (
-                <button
-                  key={row.id}
-                  onClick={() => openSettingsSection(row.id)}
-                  className="w-full flex items-center gap-3 px-4 rounded-[12px] bg-bg-2 border border-border text-left transition-all active:scale-[0.99] hover:bg-bg-3"
-                  style={{ minHeight: '56px' }}
-                >
-                  <span className="text-[18px]">{row.icon}</span>
-                  <span className="flex-1 text-[14px] font-medium text-text">{row.label}</span>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="text-text3">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="m9 18 6-6-6-6" />
-                  </svg>
-                </button>
-              ))}
-            </div>
+            {(!isSearchActive || sectionMatches.account || sectionMatches.billing || sectionMatches.privacy) && (
+              <>
+                <SettingsSectionLabel>Account</SettingsSectionLabel>
+                <SettingsCard>
+                  {([
+                    { id: 'account', label: 'Profile', icon: 'profile' },
+                    { id: 'billing', label: 'Billing', icon: 'billing' },
+                    { id: 'privacy', label: 'Privacy', icon: 'privacy' },
+                  ] as const).filter((row) => !isSearchActive || sectionMatches[row.id]).map((row) => (
+                    <SettingsNavRow
+                      key={row.id}
+                      label={row.label}
+                      icon={row.icon}
+                      onClick={() => openSettingsSection(row.id)}
+                    />
+                  ))}
+                </SettingsCard>
+              </>
+            )}
 
             {/* App group */}
-            <div className="text-[11px] font-semibold text-text3 uppercase tracking-wider mb-2">App</div>
-            <div className="flex flex-col gap-2">
-              {([
-                { id: 'general', label: 'General', icon: '⚙️' },
-                { id: 'capabilities', label: 'Capabilities', icon: '✨' },
-                { id: 'mcp', label: 'MCP Servers', icon: '🔌' },
-                { id: 'puter', label: 'Puter Resources', icon: '📦' },
-                { id: 'shortcuts', label: 'Shortcuts', icon: '⌨️' },
-              ] as const).filter((row) => !isSearchActive || sectionMatches[row.id]).map((row) => (
+            {(!isSearchActive || sectionMatches.general || sectionMatches.capabilities || sectionMatches.mcp || sectionMatches.puter || sectionMatches.shortcuts) && (
+              <>
+                <SettingsSectionLabel>App</SettingsSectionLabel>
+                <SettingsCard>
+                  {([
+                    { id: 'general', label: 'General', icon: 'general' },
+                    { id: 'capabilities', label: 'Capabilities', icon: 'capabilities' },
+                    { id: 'mcp', label: 'MCP Servers', icon: 'mcp' },
+                    { id: 'puter', label: 'Puter Resources', icon: 'puter' },
+                    { id: 'shortcuts', label: 'Shortcuts', icon: 'shortcuts' },
+                  ] as const).filter((row) => !isSearchActive || sectionMatches[row.id]).map((row) => (
+                    <SettingsNavRow
+                      key={row.id}
+                      label={row.label}
+                      icon={row.icon}
+                      onClick={() => openSettingsSection(row.id)}
+                    />
+                  ))}
+                </SettingsCard>
+              </>
+            )}
+
+            {/* Appearance group */}
+            {(!isSearchActive || sectionMatches.appearance) && (
+              <>
+                <SettingsSectionLabel>Appearance</SettingsSectionLabel>
+                <SettingsCard>
+                  <div className="px-4 py-4" data-row-key="appearance.colorMode" data-highlight={rowMatches.has('general.appearance') ? 'true' : undefined}>
+                    <div className="flex items-center gap-4">
+                      <span className="w-5 h-5 flex items-center justify-center text-text2 flex-shrink-0">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" />
+                        </svg>
+                      </span>
+                      <span className="text-[16px] text-text">Color mode</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-3 mt-3">
+                      {(['light', 'dark', 'system'] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          onClick={() => handleThemeChange(mode)}
+                          className="flex flex-col items-center gap-2"
+                          aria-pressed={theme === mode}
+                        >
+                          <span
+                            className={`relative block w-full aspect-[4/3] rounded-[10px] border-2 overflow-hidden transition-colors ${theme === mode ? 'border-accent' : 'border-border'}`}
+                            style={{
+                              background:
+                                mode === 'light' ? '#ececec'
+                                  : mode === 'dark' ? '#2f2f2f'
+                                    : 'linear-gradient(135deg, #ececec 50%, #3a3a3a 50%)',
+                            }}
+                          >
+                            <span
+                              className="absolute left-2 top-2 w-1/2 h-[4px] rounded-full"
+                              style={{ background: mode === 'light' ? 'rgba(0,0,0,0.35)' : 'rgba(255,255,255,0.45)' }}
+                            />
+                            <span
+                              className="absolute left-2 top-[18px] w-1/3 h-[3px] rounded-full"
+                              style={{ background: mode === 'light' ? 'rgba(0,0,0,0.2)' : 'rgba(255,255,255,0.25)' }}
+                            />
+                            <span className="absolute right-2 bottom-2 w-2.5 h-2.5 rounded-full bg-[#e07a5f]" />
+                          </span>
+                          <span className={`text-[13px] capitalize ${theme === mode ? 'text-accent' : 'text-text3'}`}>{mode}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </SettingsCard>
+              </>
+            )}
+
+            {/* Sign out */}
+            <div className="mt-6 mb-2">
+              <SettingsCard>
                 <button
-                  key={row.id}
-                  onClick={() => openSettingsSection(row.id)}
-                  className="w-full flex items-center gap-3 px-4 rounded-[12px] bg-bg-2 border border-border text-left transition-all active:scale-[0.99] hover:bg-bg-3"
-                  style={{ minHeight: '56px' }}
+                  onClick={() => window.dispatchEvent(new CustomEvent('retrai-sign-out'))}
+                  className="w-full flex items-center gap-4 px-4 min-h-[60px] text-left text-[#f87171] hover:bg-[rgba(239,68,68,0.06)] transition-colors"
                 >
-                  <span className="text-[18px]">{row.icon}</span>
-                  <span className="flex-1 text-[14px] font-medium text-text">{row.label}</span>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="text-text3">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="m9 18 6-6-6-6" />
-                  </svg>
+                  <span className="w-5 h-5 flex items-center justify-center flex-shrink-0">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
+                    </svg>
+                  </span>
+                  <span className="text-[16px]">Sign out</span>
                 </button>
-              ))}
+              </SettingsCard>
             </div>
           </div>
         ) : (
           <div className="flex items-center justify-between mb-4">
             <button
               onClick={handleSettingsBack}
-              className="w-10 h-10 rounded-full bg-bg-2 border border-border flex items-center justify-center text-text2 hover:text-text transition-all active:scale-90"
+              className="w-10 h-10 rounded-full bg-bg-3 flex items-center justify-center text-text hover:text-text transition-all active:scale-90"
               aria-label="Back"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 12H5m0 0 6-6m-6 6 6 6" />
               </svg>
             </button>
             <h1 className="text-[20px] font-bold text-text">{sectionTitle(openSection)}</h1>
@@ -1430,28 +1564,30 @@ export function SettingsView() {
           )}
 
           {openSection === 'capabilities' && (
-          <div className="bg-bg-2 border border-border rounded-[12px] overflow-hidden">
-            <div className="w-full flex items-center justify-between px-4 py-3 border-b border-border">
-              <span className="text-[12px] font-bold text-text3 uppercase tracking-[0.07em]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="inline-block mr-1.5 -mt-0.5 align-middle"><path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09Z" /></svg>Capabilities</span>
-              
-            </div>
+          <div className="bg-bg-2 border border-border rounded-[16px] overflow-hidden">
             <>
               <div>
                 {[
                   { key: 'webSearch', label: 'Web search', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253M3 12a8.959 8.959 0 0 0 .284 2.253" /></svg>, desc: 'Allow Retrai to search the internet for current information' },
                   { key: 'codeExecution', label: 'Code execution', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" /></svg>, desc: 'Run JavaScript, TypeScript, and Python in a sandbox' },
                   { key: 'artifactsOn', label: 'Artifacts', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>, desc: 'Generate code, documents, and designs in a dedicated panel' },
-                  { key: 'visuals', label: 'Inline visualizations', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" /></svg>, desc: 'Allow Retrai to generate charts and diagrams in chat' },
+                  { key: 'visuals', label: 'Inline visualizations', beta: true, icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" /></svg>, desc: 'Allow Retrai to generate charts and diagrams in chat' },
                   { key: 'connectors', label: 'Connector discovery', icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z" /></svg>, desc: 'Let Retrai surface relevant tools and integrations' },
                 ].map((item) => {
                   const rowKey = 'capabilities.' + item.key;
                   return (
-                  <div key={item.key} className="flex items-center justify-between px-4 py-3.5 border-b border-border last:border-b-0" data-row-key={rowKey} data-highlight={rowMatches.has(rowKey) ? "true" : undefined}>
-                    <div className="flex-1">
-                      <div className="text-[13px] font-medium flex items-center gap-1.5">{item.icon}{item.label}</div>
-                      <div className="text-[12px] text-text3">{item.desc}</div>
+                  <div key={item.key} className="flex items-start gap-4 px-4 py-4 border-b border-border last:border-b-0" data-row-key={rowKey} data-highlight={rowMatches.has(rowKey) ? "true" : undefined}>
+                    <div className="flex-shrink-0 text-text2 mt-0.5 [&_svg]:w-[21px] [&_svg]:h-[21px]">{item.icon}</div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[16px] text-text leading-snug">{item.label}</span>
+                        {(item as any).beta && (
+                          <span className="px-2 py-[2px] rounded-full bg-bg-3 text-[11px] font-medium text-text2 leading-tight">Beta</span>
+                        )}
+                      </div>
+                      <div className="text-[14px] text-text2/85 leading-[1.45] mt-1">{item.desc}</div>
                     </div>
-                    <div className="flex-shrink-0 ml-4">
+                    <div className="flex-shrink-0 mt-1">
                       <div className={`toggle ${(settings as any)[item.key] ? 'on' : ''}`} onClick={() => handleToggle(item.key, (settings as any)[item.key])} />
                     </div>
                   </div>

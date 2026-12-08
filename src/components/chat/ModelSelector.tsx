@@ -116,7 +116,7 @@ export function ModelSelector({ selectedModel, onSelectModel, groups }: ModelSel
       {!isAuto && selectedEntry ? (
         <button
           ref={buttonRef}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-[11px] font-medium border border-border bg-bg-3 hover:bg-bg-4 hover:text-text hover:border-border2 transition-all cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-2 rounded-full text-[12px] font-medium bg-bg-3 text-text2 hover:bg-bg-4 hover:text-text transition-all cursor-pointer"
           onClick={() => setIsOpen(prev => !prev)}
           title="Select model"
         >
@@ -127,7 +127,7 @@ export function ModelSelector({ selectedModel, onSelectModel, groups }: ModelSel
       ) : (
         <button
           ref={buttonRef}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-text2 text-[12px] font-medium border border-border bg-bg-3 hover:bg-bg-4 hover:text-text hover:border-border2 transition-all cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-2 rounded-full text-text2 text-[12px] font-medium bg-bg-3 hover:bg-bg-4 hover:text-text transition-all cursor-pointer"
           onClick={() => setIsOpen(!isOpen)}
           title="Select model"
         >

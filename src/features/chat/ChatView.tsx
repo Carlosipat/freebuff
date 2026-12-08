@@ -2056,7 +2056,7 @@ export function ChatView() {
       {showWelcome && !hasMessages ? (
         <WelcomeScreen onPromptClick={handlePromptClick} />
       ) : (
-        <div id="messages" ref={messagesRef} className="flex-1 overflow-y-auto py-6 flex flex-col relative">
+        <div id="messages" ref={messagesRef} className="flex-1 overflow-y-auto mt-2 mx-2 sm:mx-3 rounded-[20px] border border-border bg-bg-2/40 py-5 flex flex-col relative">
           <div className="max-w-[800px] w-full mx-auto flex flex-col flex-1">
           {messages.map((msg, i) => {
             const isLast = i === messages.length - 1;

@@ -511,8 +511,6 @@ function MainLayout() {
           } else {
             // Save current view and navigate to settings
             previousViewRef.current = state.currentView || 'chat';
-            // Signal SettingsView to open the Account section when coming from profile
-            sessionStorage.setItem('retrai-settings-section', 'account');
             handleNavigate('settings');
             if (window.innerWidth > 1024) setSidebarCollapsed(false);
           }
@@ -659,7 +657,7 @@ function MainLayout() {
               id="artifact-panel-container"
               className={`flex flex-col border-l border-border overflow-hidden ${
                 isMobile
-                  ? 'fixed bottom-0 left-0 right-0 z-50 h-[90vh] rounded-t-2xl shadow-[-8px_0_32px_rgba(0,0,0,0.3)] animate-slide-in-right'
+                  ? 'fixed inset-0 z-50 h-[100dvh] w-full bg-bg animate-slide-in-right'
                   : 'flex-shrink-0 animate-slide-in-right'
               } transition-[width] duration-[0.28s] ease-[cubic-bezier(.4,0,.2,1)]`}
               style={{

@@ -293,7 +293,7 @@ export function InputBar({
   return (
     <div id="input-area" className="px-5 pt-2 bg-bg flex-shrink-0 max-sm:px-3 max-sm:pt-1.5" style={{ paddingBottom: 'calc(8px + env(safe-area-inset-bottom))' }}>
       <div
-        className={`input-box bg-bg-2 border rounded-[12px] transition-colors focus-within:border-accent relative ${
+        className={`input-box bg-bg-2 border rounded-[26px] transition-colors focus-within:border-border2 relative ${
           isDragOver
             ? 'border-accent bg-accent-bg/30 shadow-[0_0_0_2px_rgba(var(--accent-rgb),0.2)]'
             : 'border-border2'
@@ -375,63 +375,19 @@ export function InputBar({
         )}
 
         {/* Main input row */}
-        <div className="flex items-end gap-2 px-3 pt-2 pb-1.5 max-sm:px-2 max-sm:pt-1.5 max-sm:pb-1 max-sm:gap-1.5">
+        <div className="px-4 pt-4 pb-1 max-sm:px-3 max-sm:pt-3">
           <textarea
             ref={inputRef}
             id="chat-input"
             rows={1}
             placeholder="Message Retrai…"
-            className="flex-1 resize-none bg-transparent text-[14px] text-text leading-relaxed max-h-[160px] overflow-y-auto min-h-[44px]"
+            className="w-full resize-none bg-transparent text-[16px] text-text leading-[1.5] max-h-[160px] overflow-y-auto min-h-[30px] placeholder:text-text3"
             value={input}
             onChange={handleChange}
             onKeyDown={handleKeyDown}
             onPaste={handlePaste}
             disabled={disabled || quotaExceeded || sessionBlocked}
           />
-
-          {/* Voice input button */}
-          <button
-            className={`w-[34px] h-[34px] max-sm:w-[44px] max-sm:h-[44px] rounded-[10px] max-sm:rounded-[12px] flex items-center justify-center active:scale-[0.94] flex-shrink-0 transition-all ${
-              voiceState === 'listening'
-                ? 'bg-danger text-white animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.5)]'
-                : 'text-text3 hover:text-text hover:bg-bg-3 border border-border'
-            }`}
-            onClick={onVoiceToggle}
-            title={isStreaming ? 'Unavailable while generating' : voiceState === 'listening' ? 'Stop recording' : 'Start voice input'}
-            disabled={isStreaming || voiceState === 'unsupported'}
-          >
-            <IconMic isActive={voiceState === 'listening'} />
-          </button>
-
-          {isStreaming ? (
-            <button
-              className="w-[34px] h-[34px] max-sm:w-[44px] max-sm:h-[44px] rounded-[10px] max-sm:rounded-[12px] bg-danger flex items-center justify-center hover:bg-danger/80 active:scale-[0.94] flex-shrink-0 transition-all group relative"
-              onClick={onStop}
-              title="Stop generating"
-            >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" className="text-white">
-                <rect x="4" y="4" width="16" height="16" rx="2" />
-              </svg>
-              <span className="absolute -top-8 text-[11px] font-medium text-danger bg-danger/10 px-2 py-1 rounded-[6px] border border-danger/20 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none shadow-lg">
-                Interrupt
-              </span>
-            </button>
-          ) : (
-            <button
-              className="w-[34px] h-[34px] max-sm:w-[44px] max-sm:h-[44px] rounded-[10px] max-sm:rounded-[12px] bg-accent flex items-center justify-center hover:bg-accent2 active:scale-[0.94] flex-shrink-0 transition-all disabled:bg-bg-4 disabled:cursor-not-allowed"
-              onClick={onSend}
-              disabled={sendDisabled}
-              title={sendLabel}
-            >
-              {hasUploadingAttachments ? (
-                <svg className="animate-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
-                  <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83" />
-                </svg>
-              ) : (
-                <IconSend />
-              )}
-            </button>
-          )}
         </div>
 
         {/* Voice interim text indicator */}
@@ -481,7 +437,7 @@ export function InputBar({
         )}
 
         {/* Bottom bar: attach button + model selector + uncensored mode toggle */}
-        <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2 max-sm:px-2 max-sm:gap-1">
+        <div className="flex flex-wrap items-center gap-2 px-3 pb-3 pt-0.5 max-sm:px-2 max-sm:pb-2 max-sm:gap-1.5">
           {/* Attach button */}
           <AttachmentButton
             count={attachments.length}
@@ -501,7 +457,7 @@ export function InputBar({
           ) : (
             <div className="relative" ref={modelBtnRef}>
               <button
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-text2 text-[12px] font-medium border border-border bg-bg-3 hover:bg-bg-4 hover:text-text hover:border-border2 transition-all cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-full text-text2 text-[12px] font-medium bg-bg-3 hover:bg-bg-4 hover:text-text transition-all cursor-pointer"
                 onClick={onToggleModelDropdown}
                 title="Select model"
               >
@@ -551,6 +507,52 @@ export function InputBar({
           )}</>
           {/* Single uncensored chip (rendered by one function) */}
           {renderUncensoredChip()}
+
+          {/* Voice + send */}
+          <div className="ml-auto flex items-center gap-2 shrink-0">
+            <button
+              className={`w-10 h-10 rounded-full flex items-center justify-center active:scale-[0.94] flex-shrink-0 transition-all ${
+                voiceState === 'listening'
+                  ? 'bg-danger text-white animate-pulse shadow-[0_0_12px_rgba(239,68,68,0.5)]'
+                  : 'text-text2 bg-bg-3 hover:bg-bg-4 hover:text-text'
+              }`}
+              onClick={onVoiceToggle}
+              title={isStreaming ? 'Unavailable while generating' : voiceState === 'listening' ? 'Stop recording' : 'Start voice input'}
+              disabled={isStreaming || voiceState === 'unsupported'}
+            >
+              <IconMic isActive={voiceState === 'listening'} />
+            </button>
+
+            {isStreaming ? (
+              <button
+                className="w-10 h-10 rounded-full bg-danger flex items-center justify-center hover:bg-danger/80 active:scale-[0.94] flex-shrink-0 transition-all group relative"
+                onClick={onStop}
+                title="Stop generating"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" className="text-white">
+                  <rect x="4" y="4" width="16" height="16" rx="2" />
+                </svg>
+                <span className="absolute -top-8 text-[11px] font-medium text-danger bg-danger/10 px-2 py-1 rounded-[6px] border border-danger/20 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none shadow-lg">
+                  Interrupt
+                </span>
+              </button>
+            ) : (
+              <button
+                className="w-10 h-10 rounded-full bg-text text-bg flex items-center justify-center hover:opacity-85 active:scale-[0.94] flex-shrink-0 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                onClick={onSend}
+                disabled={sendDisabled}
+                title={sendLabel}
+              >
+                {hasUploadingAttachments ? (
+                  <svg className="animate-spin" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
+                    <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83" />
+                  </svg>
+                ) : (
+                  <IconSend />
+                )}
+              </button>
+            )}
+          </div>
 
         {/* Proxy bar removed to avoid duplicate badge */}
         </div>

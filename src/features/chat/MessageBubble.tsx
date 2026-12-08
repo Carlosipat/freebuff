@@ -144,6 +144,195 @@ function ZipInlinePreview({ block }: { block: import('@/types').ToolUseBlock }) 
   )
 }
 
+// ─── Excel Inline Preview ───
+
+interface ExcelPreviewData {
+  sheetCount?: number
+  totalRows?: number
+  totalBytes?: number
+  downloaded?: boolean
+  savedToPuter?: boolean
+  puterPath?: string
+  blobUrl?: string
+}
+
+function ExcelInlinePreview({ block, onRegenerate }: { block: import('@/types').ToolUseBlock; onRegenerate?: () => void }) {
+  const [saving, setSaving] = useState(false)
+  const [savedPath, setSavedPath] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  const rawData = (block as any).data
+  const data: ExcelPreviewData | null = rawData && typeof rawData === 'object' ? rawData as ExcelPreviewData : null
+  const fileName = (block.input as any)?.fileName || 'spreadsheet'
+  const totalSizeStr = data?.totalBytes
+    ? (data.totalBytes > 1024 ? `${(data.totalBytes / 1024).toFixed(1)} KB` : `${data.totalBytes} B`)
+    : ''
+
+  const handleSaveToPuter = async () => {
+    if (!data?.blobUrl) return
+    setSaving(true)
+    setSaveError(null)
+    try {
+      const { fsWrite } = await import('@/services/storageService')
+      const { getUid, getUser } = await import('@/services/authService')
+      const { getWellKnownDirs } = await import('@/utils/puterPathUtils')
+      const uid = getUid()
+      if (!uid) throw new Error('Not signed in')
+      const u = await getUser()
+      const dirs = getWellKnownDirs(u?.username || uid)
+      const path = `${dirs.documents}/${fileName.replace(/[^a-zA-Z0-9-_]/g, '_')}.xlsx`
+      const res = await fetch(data.blobUrl)
+      const blob = await res.blob()
+      await fsWrite(path, blob, { createMissingParents: true })
+      setSavedPath(path)
+    } catch (err: any) {
+      setSaveError(err?.message || 'Save failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-3 px-4 py-3 rounded-xl border" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg3)' }}>
+      <div className="w-9 h-9 rounded-lg flex items-center justify-center text-[16px] flex-shrink-0" style={{ backgroundColor: 'rgba(34,197,94,0.1)' }}>
+        📊
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-[13px] font-medium truncate" style={{ color: 'var(--text)' }}>{fileName}.xlsx</div>
+        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+          <span className="text-[10px] px-1.5 py-0.5 rounded font-mono font-medium" style={{ backgroundColor: 'rgba(34,197,94,0.1)', color: '#22c55e' }}>XLSX</span>
+          {data?.sheetCount && <span className="text-[11px] text-text3">{data.sheetCount} sheet(s)</span>}
+          {data?.totalRows !== undefined && <span className="text-[11px] text-text3">· {data.totalRows} rows</span>}
+          {totalSizeStr && <span className="text-[11px] text-text3">· {totalSizeStr}</span>}
+          {savedPath && <span className="text-[11px] text-green-400">· Saved: {savedPath}</span>}
+          {saveError && <span className="text-[11px] text-red-400">· {saveError}</span>}
+        </div>
+      </div>
+      <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap justify-end">
+        {data?.blobUrl && (
+          <a
+            href={data.blobUrl}
+            download={`${fileName.replace(/[^a-zA-Z0-9-_]/g, '_')}.xlsx`}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] text-[11px] font-medium transition-all hover:brightness-110 active:scale-95"
+            style={{ backgroundColor: 'var(--accent)', color: 'white' }}
+          >
+            Download
+          </a>
+        )}
+        <button
+          onClick={handleSaveToPuter}
+          disabled={saving || !data?.blobUrl}
+          className="flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] text-[11px] font-medium transition-all hover:brightness-110 active:scale-95 disabled:opacity-50"
+          style={{ backgroundColor: 'var(--bg4)', color: 'var(--text2)', border: '1px solid var(--border)' }}
+        >
+          {saving ? 'Saving…' : 'Save to Puter'}
+        </button>
+        {onRegenerate && (
+          <button
+            onClick={onRegenerate}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] text-[11px] font-medium transition-all hover:brightness-110 active:scale-95"
+            style={{ backgroundColor: 'var(--bg4)', color: 'var(--text2)', border: '1px solid var(--border)' }}
+            title="Regenerate"
+          >
+            Regenerate
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ─── PPTX Inline Preview ───
+
+interface PptxPreviewData {
+  slideCount?: number
+  totalBytes?: number
+  downloaded?: boolean
+  savedToPuter?: boolean
+  puterPath?: string
+  blobUrl?: string
+  slideTitles?: string[]
+}
+
+function PptxInlinePreview({ block, onRegenerate }: { block: import('@/types').ToolUseBlock; onRegenerate?: () => void }) {
+  const [saving, setSaving] = useState(false)
+  const [savedPath, setSavedPath] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  const rawData = (block as any).data
+  const data: PptxPreviewData | null = rawData && typeof rawData === 'object' ? rawData as PptxPreviewData : null
+  const fileName = (block.input as any)?.fileName || 'presentation'
+  const titles = data?.slideTitles || []
+
+  const handleSaveToPuter = async () => {
+    if (!data?.blobUrl) return
+    setSaving(true)
+    setSaveError(null)
+    try {
+      const { fsWrite } = await import('@/services/storageService')
+      const { getUid, getUser } = await import('@/services/authService')
+      const { getWellKnownDirs } = await import('@/utils/puterPathUtils')
+      const uid = getUid()
+      if (!uid) throw new Error('Not signed in')
+      const u = await getUser()
+      const dirs = getWellKnownDirs(u?.username || uid)
+      const path = `${dirs.documents}/${fileName.replace(/[^a-zA-Z0-9-_]/g, '_')}.pptx`
+      const res = await fetch(data.blobUrl)
+      const blob = await res.blob()
+      await fsWrite(path, blob, { createMissingParents: true })
+      setSavedPath(path)
+    } catch (err: any) {
+      setSaveError(err?.message || 'Save failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="rounded-xl border overflow-hidden" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg3)' }}>
+      <div className="flex items-center gap-3 px-4 py-3">
+        <div className="w-9 h-9 rounded-lg flex items-center justify-center text-[16px] flex-shrink-0" style={{ backgroundColor: 'rgba(59,130,246,0.1)' }}>
+          📊
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="text-[13px] font-medium truncate" style={{ color: 'var(--text)' }}>{fileName}.pptx</div>
+          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+            <span className="text-[10px] px-1.5 py-0.5 rounded font-mono font-medium" style={{ backgroundColor: 'rgba(59,130,246,0.1)', color: '#3b82f6' }}>PPTX</span>
+            {data?.slideCount && <span className="text-[11px] text-text3">{data.slideCount} slides</span>}
+            {savedPath && <span className="text-[11px] text-green-400">· Saved: {savedPath}</span>}
+            {saveError && <span className="text-[11px] text-red-400">· {saveError}</span>}
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap justify-end">
+          {data?.blobUrl && (
+            <a href={data.blobUrl} download={`${fileName.replace(/[^a-zA-Z0-9-_]/g, '_')}.pptx`} className="flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] text-[11px] font-medium transition-all hover:brightness-110 active:scale-95" style={{ backgroundColor: 'var(--accent)', color: 'white' }}>
+              Download
+            </a>
+          )}
+          <button onClick={handleSaveToPuter} disabled={saving || !data?.blobUrl} className="flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] text-[11px] font-medium transition-all hover:brightness-110 active:scale-95 disabled:opacity-50" style={{ backgroundColor: 'var(--bg4)', color: 'var(--text2)', border: '1px solid var(--border)' }}>
+            {saving ? 'Saving…' : 'Save to Puter'}
+          </button>
+          {onRegenerate && (
+            <button onClick={onRegenerate} className="flex items-center gap-1 px-2.5 py-1.5 rounded-[6px] text-[11px] font-medium transition-all hover:brightness-110 active:scale-95" style={{ backgroundColor: 'var(--bg4)', color: 'var(--text2)', border: '1px solid var(--border)' }} title="Regenerate">
+              Regenerate
+            </button>
+          )}
+        </div>
+      </div>
+      {/* Slide preview strip */}
+      {titles.length > 0 && (
+        <div className="border-t px-3 py-2 flex gap-2 overflow-x-auto" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg4)' }}>
+          {titles.map((t, i) => (
+            <div key={i} className="flex-shrink-0 w-28 rounded-md border p-2 text-[10px]" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg3)' }}>
+              <div className="font-semibold truncate" style={{ color: 'var(--text)' }}>{i + 1}. {t}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 interface MessageBubbleProps {
   message: Message
   isStreaming?: boolean
@@ -295,11 +484,55 @@ export function MessageBubble({
         )
       })()}
 
+      {/* Excel artifacts from completed generate_xlsx tool calls */}
+      {!isStreaming && message.toolUseBlocks && message.toolUseBlocks.length > 0 && (() => {
+        const xlsxTools = message.toolUseBlocks!.filter(
+          t => t.name === 'generate_xlsx' && t.status === 'completed' && (t as any).result
+        )
+        if (xlsxTools.length === 0) return null
+        return (
+          <div className="flex gap-3 px-6 max-md:px-3 max-sm:px-2">
+            <div className="w-7 flex-shrink-0" />
+            <div className="flex-1 min-w-0 flex flex-col gap-2 pt-3">
+              {xlsxTools.map((tool) => (
+                <ExcelInlinePreview
+                  key={tool.id}
+                  block={tool}
+                  onRegenerate={onRegenerate}
+                />
+              ))}
+            </div>
+          </div>
+        )
+      })()}
+
+      {/* PPTX artifacts from completed generate_pptx tool calls */}
+      {!isStreaming && message.toolUseBlocks && message.toolUseBlocks.length > 0 && (() => {
+        const pptxTools = message.toolUseBlocks!.filter(
+          t => t.name === 'generate_pptx' && t.status === 'completed' && (t as any).result
+        )
+        if (pptxTools.length === 0) return null
+        return (
+          <div className="flex gap-3 px-6 max-md:px-3 max-sm:px-2">
+            <div className="w-7 flex-shrink-0" />
+            <div className="flex-1 min-w-0 flex flex-col gap-2 pt-3">
+              {pptxTools.map((tool) => (
+                <PptxInlinePreview
+                  key={tool.id}
+                  block={tool}
+                  onRegenerate={onRegenerate}
+                />
+              ))}
+            </div>
+          </div>
+        )
+      })()}
+
       {/* Hover actions: regenerate, copy, download */}
       {!isStreaming && content && !hasError && (
         <div className="flex gap-3 px-6 max-md:px-3 max-sm:px-2">
           <div className="w-7 flex-shrink-0" />
-          <div className="flex gap-0.5 pt-1 opacity-0 group-hover:opacity-100 transition-opacity">
+          <div className="flex gap-2.5 pt-2 pb-1 opacity-100 [&_svg]:w-[15px] [&_svg]:h-[15px]">
             {onRegenerate && (
               <button className="w-6 h-6 rounded-[5px] flex items-center justify-center text-[11px] transition-colors hover:bg-bg-3"
                 onClick={onRegenerate} title="Regenerate"

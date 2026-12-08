@@ -31,9 +31,9 @@ export function AttachmentButton({
   return (
     <>
       <button
-        className={`relative flex items-center justify-center w-[28px] h-[28px] rounded-[7px] text-text3 text-[20px] font-medium leading-none border border-border hover:bg-bg-3 hover:text-text hover:border-border2 transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+        className={`relative flex items-center justify-center w-10 h-10 rounded-full text-text2 text-[22px] font-medium leading-none bg-bg-3 hover:bg-bg-4 hover:text-text transition-all disabled:opacity-40 disabled:cursor-not-allowed shrink-0 ${
           count > 0
-            ? 'text-accent border-accent/30 bg-accent-bg'
+            ? 'text-accent bg-accent-bg'
             : ''
         } ${
           hasUploading ? 'animate-pulse-upload' : ''

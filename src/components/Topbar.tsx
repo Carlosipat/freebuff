@@ -32,11 +32,11 @@ export function Topbar({ title, onToggleSidebar, onSearch, onHistory, onDocument
   return (
     <div
       id="topbar"
-      className="h-[52px] flex items-center px-4 gap-2.5 border-b border-border flex-shrink-0 bg-bg max-sm:h-[48px] max-sm:px-2 max-sm:gap-1.5"
+      className="h-[52px] flex items-center px-3 gap-2.5 border-b border-border flex-shrink-0 bg-bg max-sm:h-[56px] max-sm:px-2.5 max-sm:gap-2"
     >
       {!hideToggle && (
         <button
-          className="w-8 h-8 max-sm:w-[44px] max-sm:h-[44px] rounded-[8px] flex items-center justify-center text-text2 hover:bg-bg-3 hover:text-text transition-all duration-150 flex-shrink-0 group active:scale-90"
+          className="w-9 h-9 max-sm:w-[42px] max-sm:h-[42px] rounded-full flex items-center justify-center text-text bg-bg-3 hover:bg-bg-4 transition-all duration-150 flex-shrink-0 group active:scale-90"
           onClick={onToggleSidebar}
           title={sidebarExpanded ? 'Close sidebar' : 'Open sidebar'}
         >
@@ -54,7 +54,7 @@ export function Topbar({ title, onToggleSidebar, onSearch, onHistory, onDocument
         </button>
       )}
 
-      <div className="flex-1 flex items-center gap-2 text-[14px] font-medium overflow-hidden">
+      <div className="flex-1 flex items-center gap-2 text-[15px] font-semibold overflow-hidden">
         {title && (
           <span className="overflow-hidden whitespace-nowrap text-ellipsis topbar-title-text">
             {title}
@@ -93,10 +93,10 @@ export function Topbar({ title, onToggleSidebar, onSearch, onHistory, onDocument
           <button
             title={incognitoOn ? 'Disable incognito mode' : 'Enable incognito mode'}
             onClick={onToggleIncognito}
-            className={`w-8 h-8 max-sm:w-[44px] max-sm:h-[44px] rounded-[8px] flex items-center justify-center transition-all duration-150 active:scale-90 ${
+            className={`w-9 h-9 max-sm:w-[42px] max-sm:h-[42px] rounded-full flex items-center justify-center transition-all duration-150 active:scale-90 ${
               incognitoOn
-                ? 'incognito-pulse text-[#f97316] bg-[rgba(251,146,60,0.1)] hover:bg-[rgba(251,146,60,0.2)]'
-                : 'text-text3 hover:text-text2 hover:bg-bg-3'
+                ? 'incognito-pulse text-[#f97316] bg-[rgba(251,146,60,0.15)] hover:bg-[rgba(251,146,60,0.25)]'
+                : 'text-text2 bg-bg-3 hover:text-text hover:bg-bg-4'
             }`}
           >
             {incognitoOn ? (
@@ -121,7 +121,7 @@ export function Topbar({ title, onToggleSidebar, onSearch, onHistory, onDocument
           title="Search (Ctrl+K / ⌘K)"
           aria-label="Search"
           onClick={onSearch}
-          className="w-8 h-8 max-sm:w-[44px] max-sm:h-[44px] rounded-[8px] flex items-center justify-center text-text2 hover:bg-bg-3 hover:text-text transition-all duration-150 group relative active:scale-90"
+          className="w-9 h-9 max-sm:w-[42px] max-sm:h-[42px] rounded-full flex items-center justify-center text-text2 bg-bg-3 hover:bg-bg-4 hover:text-text transition-all duration-150 group relative active:scale-90"
         >
           <IconSearch className="transition-transform duration-200 group-hover:rotate-[8deg]" />
           <kbd className="absolute -bottom-3.5 text-[8px] px-1 py-[1px] rounded-[2px] bg-bg-3 text-text3 border border-border font-mono opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap">
@@ -153,7 +153,7 @@ export function Topbar({ title, onToggleSidebar, onSearch, onHistory, onDocument
             title="More"
             aria-label="More"
             onClick={() => setMoreOpen(prev => !prev)}
-            className="w-[44px] h-[44px] rounded-[8px] flex items-center justify-center text-text2 hover:bg-bg-3 hover:text-text transition-all duration-150 active:scale-90"
+            className="w-[42px] h-[42px] rounded-full flex items-center justify-center text-text2 bg-bg-3 hover:bg-bg-4 hover:text-text transition-all duration-150 active:scale-90"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
               <circle cx="5" cy="12" r="2" />
