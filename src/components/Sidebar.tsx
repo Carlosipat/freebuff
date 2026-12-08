@@ -165,7 +165,7 @@ export function Sidebar({
 
   return (
     <div
-      className="h-full relative"
+      className="relative shrink-0"
       onMouseEnter={() => isDesktop && autoExpand && setHoveredSidebar(true)}
       onMouseLeave={() => isDesktop && autoExpand && setHoveredSidebar(false)}
     >
