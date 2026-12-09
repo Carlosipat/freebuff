@@ -469,14 +469,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
             const { refreshUsage } = await import('@/services/usageStore');
             await refreshUsage(true);
           })(),
-          // Fetch fresh Puter resource/credit data for the new user
+          // Fetch fresh Puter usage data into the single store
           (async () => {
             try {
-              const { fetchPuterMonthlyResources } = await import('@/services/puterUsageService');
-              const uid = authService.getUid();
-              if (!uid || uid === 'guest') return;
-              const resources = await fetchPuterMonthlyResources(uid);
-              if (resources && resources.creditsTotal > 0) {
+              const { getUsageState } = await import('@/services/usageStore');
+              const u = getUsageState();
+              if (u.allowance > 0) {
                 const now = new Date();
                 const nextReset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0, 0));
                 const msUntilReset = nextReset.getTime() - Date.now();
@@ -484,8 +482,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
                   type: 'SET_QUOTA_COUNTDOWN',
                   quotaCountdown: {
                     hasApiData: true,
-                    creditsUsed: resources.creditsUsed,
-                    creditsTotal: resources.creditsTotal,
+                    creditsUsed: u.used,
+                    creditsTotal: u.allowance,
                     msUntilReset,
                   },
                 });

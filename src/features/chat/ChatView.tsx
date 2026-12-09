@@ -19,7 +19,7 @@ import type { ReasoningEffort, RouteResult } from '@/types/models';
 import { routeToModel, routeToHackingModel, getModelSelectorGroups, getUncensoredModelSelectorGroups, getEffortForIntent } from '@/lib/model.router';
 import { MODEL_REGISTRY } from '@/lib/model.registry';
 import { trackModelUsage } from '@/lib/model.stats';
-import { formatBytes } from '@/services/puterUsageService';
+import { formatBytes } from '@/services/storageUsageService';
 import { incrementMessageCount } from '@/services/sessionTracker';
 // skillLoader removed — skills system no longer active
 import type { Skill, Message, MessageAttachment, ChatSession, ProjectSkill, SlashSkill } from '@/types';
@@ -1341,7 +1341,7 @@ export function ChatView() {
             // 2. Storage (from Puter FS scan)
             try {
               if (uid) {
-                const { calculateUserStorageUsed } = await import('@/services/puterUsageService');
+                const { calculateUserStorageUsed } = await import('@/services/storageUsageService');
                 const storageUsed = await calculateUserStorageUsed(uid);
                 const storageTotal = 25 * 1024 * 1024;
                 const storagePct = storageTotal > 0 ? Math.round((storageUsed / storageTotal) * 100) : 0;
