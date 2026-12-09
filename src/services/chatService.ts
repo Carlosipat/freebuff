@@ -2130,6 +2130,7 @@ than leaving the query blank.
           if (originalMessages[i].role === 'assistant') {
             originalMessages[i].webSearchSources = [...collectedWebSources];
             _persistMessages(originalMessages);
+            window.dispatchEvent(new CustomEvent('retrai-web-sources-updated'));
             break;
           }
         }

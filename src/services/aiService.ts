@@ -28,9 +28,7 @@ export interface AIChatOptions {
   /** Called with URL citations found in the response, before the chat completes */
   onSources?: (sources: Array<{ url: string; title?: string }>) => void;
   /** Enable Puter web search for up-to-date results.
-   * Passed as `web_search: true` at the top level — NOT in the tools array,
-   * since Puter's API uses OpenAI-style function calling and does not
-   * accept `{ type: 'web_search' }` as a tool definition. */
+   * Passed as `tools: [{ type: 'web_search' }]` (OpenAI-style built-in tool). */
   webSearch?: boolean;
   /** Enable latest news context when using web search */
   latestNews?: boolean;
@@ -572,7 +570,7 @@ async function chatStreamSingleAttempt(
       stream: true,
       // test_mode omitted — production mode
       reasoning_effort: options.reasoningEffort !== 'none' ? options.reasoningEffort : undefined,
-      web_search: options.webSearch || undefined,
+      tools: options.webSearch ? [{ type: 'web_search' }] : undefined,
       latest_news: options.latestNews || undefined,
       billed_to: 'user',
     });
@@ -970,7 +968,7 @@ export async function chatNonStreaming(
       temperature: options.temperature !== undefined ? options.temperature : 0.7,
       stream: false,
       reasoning_effort: options.reasoningEffort !== 'none' ? options.reasoningEffort : undefined,
-      web_search: options.webSearch || undefined,
+      tools: options.webSearch ? [{ type: 'web_search' }] : undefined,
       latest_news: options.latestNews || undefined,
       billed_to: 'user',
     });

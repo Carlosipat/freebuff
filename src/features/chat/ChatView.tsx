@@ -1182,6 +1182,12 @@ export function ChatView() {
     setMessages([...chatService.getCurrentMessages()]);
   }, []);
 
+  useEffect(() => {
+    const handler = () => refreshMessages();
+    window.addEventListener('retrai-web-sources-updated', handler);
+    return () => window.removeEventListener('retrai-web-sources-updated', handler);
+  }, [refreshMessages]);
+
   const handleFilesSelected = useCallback((files: FileList) => {
     processAttachments(files);
   }, [processAttachments]);
