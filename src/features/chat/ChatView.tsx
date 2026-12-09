@@ -19,7 +19,7 @@ import type { ReasoningEffort, RouteResult } from '@/types/models';
 import { routeToModel, routeToHackingModel, getModelSelectorGroups, getUncensoredModelSelectorGroups, getEffortForIntent } from '@/lib/model.router';
 import { MODEL_REGISTRY } from '@/lib/model.registry';
 import { trackModelUsage } from '@/lib/model.stats';
-import { trackConversationCost, fetchPuterMonthlyResources, fetchPuterUsage, formatBytes, formatCost, formatCountdown, microcentsToCents } from '@/services/puterUsageService';
+import { formatBytes } from '@/services/puterUsageService';
 import { incrementMessageCount } from '@/services/sessionTracker';
 // skillLoader removed — skills system no longer active
 import type { Skill, Message, MessageAttachment, ChatSession, ProjectSkill, SlashSkill } from '@/types';
@@ -853,20 +853,21 @@ export function ChatView() {
 
     const fetchQuota = async () => {
       try {
-        const resources = await fetchPuterMonthlyResources(uid);
-        if (resources && resources.creditsTotal > 0) {
+        const { getUsageState } = await import('@/services/usageStore');
+        const u = getUsageState();
+        if (u.allowance > 0) {
           const now = new Date();
           const nextReset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0, 0));
           const msUntilReset = nextReset.getTime() - Date.now();
           a.setQuotaCountdown({
             hasApiData: true,
-            creditsUsed: resources.creditsUsed,
-            creditsTotal: resources.creditsTotal,
+            creditsUsed: u.used,
+            creditsTotal: u.allowance,
             msUntilReset,
           });
 
           // Check if usage crossed the 80% threshold
-          const usedPct = (resources.creditsUsed / resources.creditsTotal) * 100;
+          const usedPct = (u.used / u.allowance) * 100;
           if (usedPct >= 80) {
             if (!quotaWarningShownRef.current) {
               quotaWarningShownRef.current = true;
@@ -1312,36 +1313,25 @@ export function ChatView() {
           const quotaDataBlock = await (async () => {
             const sections: string[] = ['', '=== PUTER USAGE REPORT ===', ''];
 
-            // 1. Credits / Allowance (from Puter API)
+            // 1. Credits / Allowance (from usage store)
             try {
-              const resources = uid ? await fetchPuterMonthlyResources(uid) : null;
-              if (!resources) {
-                sections.push('--- CREDITS & ALLOWANCE ---');
-                sections.push('  (Could not fetch credit data from Puter API — showing cached estimates)');
-                sections.push('');
-              } else if (resources.allowanceTotal > 0) {
-                const usedPct = Math.round((resources.creditsUsed / resources.creditsTotal) * 100);
-                const remainingPct = Math.round((resources.allowanceRemaining / resources.allowanceTotal) * 100);
-                sections.push('--- CREDITS & ALLOWANCE ---');
-                sections.push(`  Allowance:     ${formatCost(resources.creditsTotal)} / month`);
-                sections.push(`  Used:          ${formatCost(resources.creditsUsed)} (${usedPct}%)`);
-                sections.push(`  Remaining:     ${formatCost(resources.allowanceRemaining)} (${remainingPct}%)`);
-                sections.push(`  Status:        ${usedPct >= 90 ? '⚠️ CRITICAL' : usedPct >= 70 ? '⚡ Warning' : '✅ Normal'}`);
-                sections.push('');
-
-                // Per-API breakdown
-                const apiKeys = Object.keys(resources.apiUsage);
-                if (apiKeys.length > 0) {
-                  sections.push('  Per-API Breakdown:');
-                  sections.push('  API                          | Cost        | Calls  | Units');
-                  sections.push('  ' + '-'.repeat(60));
-                  for (const [api, data] of Object.entries(resources.apiUsage)) {
-                    const apiShort = api.length > 30 ? api.slice(0, 28) + '..' : api;
-                    const cost = formatCost(microcentsToCents(data.cost));
-                    sections.push(`  ${apiShort.padEnd(30)} | ${cost.padEnd(10)} | ${String(data.count || 0).padEnd(5)} | ${(data.units || 0).toLocaleString()}`);
-                  }
-                  sections.push('');
+              const { getUsageState, formatDollars } = await import('@/services/usageStore');
+              const u = getUsageState();
+              sections.push('--- CREDITS & ALLOWANCE ---');
+              sections.push(`  Allowance:     ${formatDollars(u.allowance)} / month`);
+              sections.push(`  Used:          ${formatDollars(u.used)}`);
+              sections.push(`  Remaining:     ${formatDollars(u.remaining)}`);
+              sections.push('');
+              const apiKeys = Object.keys(u.perApi || {});
+              if (apiKeys.length > 0) {
+                sections.push('  Per-API Breakdown:');
+                sections.push('  API                          | Cost        | Calls  | Units');
+                sections.push('  ' + '-'.repeat(60));
+                for (const [api, data] of Object.entries(u.perApi)) {
+                  const apiShort = api.length > 30 ? api.slice(0, 28) + '..' : api;
+                  sections.push(`  ${apiShort.padEnd(30)} | ${formatDollars(data.cost).padEnd(10)} | ${String(data.count || 0).padEnd(5)} | ${(data.units || 0).toLocaleString()}`);
                 }
+                sections.push('');
               }
             } catch {
               sections.push('  (Could not fetch credit data from Puter API)');
@@ -1351,13 +1341,14 @@ export function ChatView() {
             // 2. Storage (from Puter FS scan)
             try {
               if (uid) {
-                const usage = await fetchPuterUsage(uid, { forceRefresh: false });
-                const storagePct = usage.storageTotal > 0 ? Math.round((usage.storageUsed / usage.storageTotal) * 100) : 0;
+                const { calculateUserStorageUsed } = await import('@/services/puterUsageService');
+                const storageUsed = await calculateUserStorageUsed(uid);
+                const storageTotal = 25 * 1024 * 1024;
+                const storagePct = storageTotal > 0 ? Math.round((storageUsed / storageTotal) * 100) : 0;
                 sections.push('--- STORAGE ---');
-                sections.push(`  Used:          ${formatBytes(usage.storageUsed)}`);
-                sections.push(`  Total:         ${formatBytes(usage.storageTotal)}`);
+                sections.push(`  Used:          ${formatBytes(storageUsed)}`);
+                sections.push(`  Total:         ${formatBytes(storageTotal)}`);
                 sections.push(`  Usage:         ${storagePct}%`);
-                sections.push(`  Last scanned:  ${usage.lastScanAt > 0 ? new Date(usage.lastScanAt).toLocaleString() : 'Not yet scanned'}`);
                 sections.push('');
               }
             } catch {
@@ -1371,7 +1362,6 @@ export function ChatView() {
               const nextReset = new Date(Date.now() + q.msUntilReset);
               sections.push('--- RESET COUNTDOWN ---');
               sections.push(`  Next reset:    ${nextReset.toUTCString()}`);
-              sections.push(`  Time until:    ${formatCountdown(q.msUntilReset)}`);
               sections.push(`  Reset rule:    1st of every month at 00:00 UTC`);
               sections.push('');
             }
@@ -1721,31 +1711,22 @@ export function ChatView() {
         setActiveSkills([]);
         refreshMessages();
         const msg = err?.message || '';
+        const isInsufficient = (err as any)?.code === 'insufficient_funds' || msg.toLowerCase().includes("used this month's credits") || msg.includes('402');
         const isUnavailable = msg.includes('model') || msg.includes('Model') || msg.includes('unavail') || msg.includes('not found') || msg.includes('offline') || msg.includes('rate limit') || msg.includes('timeout');
-        actions.showToast(
-          isUnavailable
-            ? '⚠️ The current model is unavailable or not responding. Try selecting a different model from the dropdown.'
-            : '⚠️ AI request failed. Please try again or switch to a different model.',
-          'error',
-        );
+        if (isInsufficient) {
+          actions.showToast("You've used this month's credits.", 'error', { label: 'Billing', onClick: () => actions.navigate('settings') });
+        } else {
+          actions.showToast(
+            isUnavailable
+              ? '⚠️ The current model is unavailable or not responding. Try selecting a different model from the dropdown.'
+              : '⚠️ AI request failed. Please try again or switch to a different model.',
+            'error',
+          );
+        }
       },
       onTokenUsage: (usage) => {
         setTokenUsage(usage);
-        // Track per-conversation cost (fire-and-forget with error safety)
-        const sid = chatService.getCurrentSessionId();
-        if (sid) {
-          const model = routeResultRef.current?.model || selectedModel;
-          if (model !== 'auto') {
-            trackConversationCost(
-              getUid() || 'guest',
-              sid,
-              sessionTitleRef.current,
-              model,
-              usage.input,
-              usage.output,
-            ).catch(() => {});
-          }
-        }
+        // Per-conversation cost is tracked by Puter's getMonthlyUsage (no local tracking)
       },
       onMemorySaved: (content) => {
         actions.showToast('🧠 Saved memory: ' + content.slice(0, 60) + (content.length > 60 ? '…' : ''), 'info');
@@ -1925,21 +1906,7 @@ export function ChatView() {
       },
       onTokenUsage: (usage) => {
         setTokenUsage(usage);
-        // Track per-conversation cost (fire-and-forget with error safety)
-        const sid = chatService.getCurrentSessionId();
-        if (sid) {
-          const model = routeResultRef.current?.model || selectedModel;
-          if (model !== 'auto') {
-            trackConversationCost(
-              getUid() || 'guest',
-              sid,
-              sessionTitleRef.current,
-              model,
-              usage.input,
-              usage.output,
-            ).catch(() => {});
-          }
-        }
+        // Per-conversation cost is tracked by Puter's getMonthlyUsage (no local tracking)
       },
       onMemorySaved: (content) => {
         actions.showToast('🧠 Saved memory: ' + content.slice(0, 60) + (content.length > 60 ? '…' : ''), 'info');
@@ -1950,13 +1917,18 @@ export function ChatView() {
         setStreamingContent('');
         setWebSearching(false);
         const msg = err?.message || '';
+        const isInsufficient = (err as any)?.code === 'insufficient_funds' || msg.toLowerCase().includes("used this month's credits") || msg.includes('402');
         const isUnavailable = msg.includes('model') || msg.includes('Model') || msg.includes('unavail') || msg.includes('not found') || msg.includes('offline') || msg.includes('rate limit') || msg.includes('timeout');
-        actions.showToast(
-          isUnavailable
-            ? '⚠️ The current model is unavailable or not responding. Try selecting a different model from the dropdown.'
-            : '⚠️ Retry failed. Please try again or switch to a different model.',
-          'error',
-        );
+        if (isInsufficient) {
+          actions.showToast("You've used this month's credits.", 'error', { label: 'Billing', onClick: () => actions.navigate('settings') });
+        } else {
+          actions.showToast(
+            isUnavailable
+              ? '⚠️ The current model is unavailable or not responding. Try selecting a different model from the dropdown.'
+              : '⚠️ Retry failed. Please try again or switch to a different model.',
+            'error',
+          );
+        }
       },
     });
   }, [isStreaming, selectedModel, incognitoOn, useTools, skills, actions, refreshMessages, notifyCompletion]);

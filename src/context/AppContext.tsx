@@ -404,6 +404,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await loadSettingsCb();
         await loadUserProfileInfoCb();
         await loadUserProfilePictureCb();
+        const { refreshUsage, startUsageAutoRefresh } = await import('@/services/usageStore');
+        await refreshUsage(true);
+        startUsageAutoRefresh();
       }
 
       // Initialize MCP server connections (non-blocking)
@@ -446,6 +449,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       // Clear stale quota/resource data — will be re-fetched below
       dispatch({ type: 'SET_QUOTA_COUNTDOWN', quotaCountdown: null });
+      // Clear usage store for previous user
+      const { clearUsage } = await import('@/services/usageStore');
+      clearUsage();
 
       try {
         const loaded = await loadSettingsCb();
@@ -458,6 +464,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           loadProjectsCb(),
           loadUserProfileInfoCb(),
           loadUserProfilePictureCb(),
+          // Fetch fresh Puter usage data into the single store
+          (async () => {
+            const { refreshUsage } = await import('@/services/usageStore');
+            await refreshUsage(true);
+          })(),
           // Fetch fresh Puter resource/credit data for the new user
           (async () => {
             try {
@@ -508,6 +519,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     clearModelStats();
     // Clear quota/resource data so the next user doesn't see stale numbers
     dispatch({ type: 'SET_QUOTA_COUNTDOWN', quotaCountdown: null });
+    const { clearUsage, stopUsageAutoRefresh } = await import('@/services/usageStore');
+    clearUsage();
+    stopUsageAutoRefresh();
     dispatch({ type: 'SET_USER', user: null });
     dispatch({ type: 'SET_AUTHENTICATED', value: false });
     dispatch({ type: 'SET_GUEST_MODE', value: false });
@@ -914,6 +928,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // Keep usage store live on visibility change
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'visible') {
+        import('@/services/usageStore').then((m) => m.refreshUsage());
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
 
   return (

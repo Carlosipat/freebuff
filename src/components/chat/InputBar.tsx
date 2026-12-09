@@ -14,6 +14,8 @@
  */
 
 import { useState, useRef, useCallback, useEffect, type KeyboardEvent, type ChangeEvent } from 'react';
+import { useSyncExternalStore } from 'react';
+import { getUsageState, subscribeUsage } from '@/services/usageStore';
 import type { Attachment } from '@/types/attachment';
 import { AttachmentStrip } from './AttachmentStrip';
 import { AttachmentButton } from './AttachmentButton';
@@ -184,10 +186,12 @@ export function InputBar({
 
   // Check if sending should be blocked (including quota exceeded + session limit)
   const quotaExceeded = quotaCountdown ? quotaCountdown.creditsTotal > 0 && quotaCountdown.creditsUsed >= quotaCountdown.creditsTotal : false;
+  const usageState = useSyncExternalStore(subscribeUsage, getUsageState, getUsageState);
+  const usageExhausted = usageState.allowance > 0 && usageState.remaining <= 0;
   const sessionBlocked = sessionTracking?.isBlocked ?? false;
   const hasUploadingAttachments = attachments.some(a => a.status === 'uploading');
   const hasReadyAttachments = attachments.length > 0 && !hasUploadingAttachments;
-  const sendDisabled = (!input.trim() && !hasReadyAttachments) || hasUploadingAttachments || disabled || isStreaming || quotaExceeded || sessionBlocked;
+  const sendDisabled = (!input.trim() && !hasReadyAttachments) || hasUploadingAttachments || disabled || isStreaming || quotaExceeded || sessionBlocked || usageExhausted;
   const sendLabel = hasUploadingAttachments ? 'Uploading…' : hasReadyAttachments && !input.trim() ? 'Send files' : 'Send';
 
   const autoResize = useCallback((el: HTMLTextAreaElement) => {
