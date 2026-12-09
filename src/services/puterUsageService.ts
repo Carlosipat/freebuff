@@ -464,7 +464,7 @@ export function getQuotaStatus(creditsUsed: number, creditsTotal: number): 'norm
  * Get the current Puter session user identity.
  * Returns the user's UUID and display name, or null if not signed in.
  */
-export async function getPuterSessionIdentity(): Promise<{ uuid: string; name: string } | null> {
+export async function getPuterSessionIdentity(): Promise<{ uuid: string; name: string; id?: string; username?: string; email?: string } | null> {
   try {
     const { getPuter } = await import('./puter');
     const puter = getPuter();
@@ -474,6 +474,9 @@ export async function getPuterSessionIdentity(): Promise<{ uuid: string; name: s
     return {
       uuid: user.uuid || user.id || user.username || '',
       name: user.name || user.username || user.email || user.uuid || 'Unknown',
+      id: user.id,
+      username: user.username,
+      email: user.email,
     };
   } catch {
     return null;
@@ -488,9 +491,14 @@ export async function getPuterSessionIdentity(): Promise<{ uuid: string; name: s
  */
 export async function verifyPuterIdentity(uid: string): Promise<{ uuid: string; name: string } | null> {
   const session = await getPuterSessionIdentity();
-  if (!session || !session.uuid) return null;
-  // Compare normalized UUIDs (case-insensitive, trim whitespace)
-  if (session.uuid.trim().toLowerCase() !== uid.trim().toLowerCase()) {
+  if (!session) return null;
+  const normalizedUid = uid.trim().toLowerCase();
+  // Strict exact match across all available identifiers (uuid, id, username, email, name).
+  // Using exact membership (not substring) keeps another user's data from showing.
+  const candidates = [session.uuid, session.id, session.username, session.email, session.name]
+    .map(v => (v || '').trim().toLowerCase())
+    .filter(Boolean);
+  if (!candidates.includes(normalizedUid)) {
     console.warn(
       `[puterUsage] Identity mismatch: Puter session is "${session.uuid}" (${session.name}), ` +
       `but requested uid is "${uid}". ` +
@@ -532,10 +540,11 @@ export async function fetchPuterMonthlyResources(uid: string): Promise<{
   if (!uid || uid === 'guest') return null;
 
   try {
-    // Step 1: Verify the Puter session user matches the requested uid
-    // This prevents accidentally showing another user's credit/resource data
-    const session = await verifyPuterIdentity(uid);
-    if (!session) {
+    // Resolve the Puter session user. API data always belongs to the signed-in
+    // session user, so we can safely use it even when our stored uid label
+    // differs in form. We still record whether the uid matched for the UI.
+    const session = await getPuterSessionIdentity();
+    if (!session || !session.uuid) {
       return null;
     }
 
@@ -683,7 +692,12 @@ export async function fetchPuterUsage(
     if (realResources) {
       // Mark that we have real API data
       data.hasApiData = true;
-      data.identityVerified = true;
+      // Verified only when the stored uid matches one of the session's identifiers
+      const normalizedUid = uid.trim().toLowerCase();
+      const sessionCandidates = [realResources.accountUuid, realResources.accountName]
+        .map(v => (v || '').trim().toLowerCase())
+        .filter(Boolean);
+      data.identityVerified = sessionCandidates.includes(normalizedUid);
       data.puterAccountId = realResources.accountUuid;
       data.puterAccountName = realResources.accountName;
       // Store the raw API breakdown for the UI to display

@@ -30,7 +30,6 @@ const ImageStudio = lazy(() => import('@/features/imagestudio/ImageStudio').then
 const ZipModifier = lazy(() => import('@/features/zipmodifier/ZipModifier').then(m => ({ default: m.ZipModifier })));
 import * as authService from '@/services/authService';
 import * as chatService from '@/services/chatService';
-import { saveHackingSession } from '@/services/hackSessionService';
 import { isHackingMode, setHackingMode } from '@/services/hackProxyService';
 import type { ViewType } from '@/types';
 import { applyTheme, applyAccentColor } from '@/utils/helpers';
@@ -551,48 +550,22 @@ function MainLayout() {
             const newValue = !currentlyOn;
 
             if (!newValue) {
-              // Auto-save ALL incognito sessions before clearing (instead of deleting them)
-              const hackSessions = chatService.getHackingSessionsForSave();
-              for (const hs of hackSessions) {
-                try {
-                  await saveHackingSession(hs.sessionId, hs.title, hs.messages, hs.createdAt);
-                } catch { /* ignore */ }
-              }
-              // Flush the current session's messages to the cache before iterating
+              // Incognito sessions are NOT saved — delete them permanently
+              chatService.clearHackingSessionTracking();
+
+              // Flush current session then delete all incognito data permanently
               const currentId = chatService.getCurrentSessionId();
               if (currentId) {
                 chatService.saveIncognitoSession(currentId);
+                chatService.deleteIncognitoSession(currentId);
               }
-
-              // Also save any incognito sessions that aren't hacking-mode sessions
-              const uid = getUid();
-              if (uid && uid !== 'guest') {
-                for (const { sessionId, title } of state.incognitoSessions) {
-                  // Check if this was already saved as a hacking session
-                  if (hackSessions.some(hs => hs.sessionId === sessionId)) continue;
-                  const messages = chatService.getIncognitoSession(sessionId);
-                  if (messages.length > 0) {
-                    try {
-                      await saveHackingSession(sessionId, title || 'Incognito session', messages, Date.now());
-                    } catch { /* ignore */ }
-                  }
-                }
-              }
-              chatService.clearHackingSessionTracking();
-
-              // Clear in-memory sessions but DON'T delete from KV — they're auto-saved above
               chatService.clearAllIncognitoSessions();
               actions.clearIncognitoSessions();
               await actions.loadChats();
               await actions.saveSetting('incognito', false);
               chatService.setIncognito(false);
               setHackingMode(false);
-              const totalSaved = hackSessions.length + (state.incognitoSessions.length - hackSessions.length);
-              if (totalSaved > 0) {
-                actions.showToast(`🔒 ${totalSaved} incognito session(s) saved to Privacy settings`, 'info');
-              } else {
-                actions.showToast('Incognito mode disabled', 'info');
-              }
+              actions.showToast('Incognito sessions deleted permanently', 'info');
             } else {
               // Turning incognito on: create first tab session
               chatService.setIncognito(true);

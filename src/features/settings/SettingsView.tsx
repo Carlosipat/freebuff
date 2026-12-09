@@ -1277,7 +1277,7 @@ export function SettingsView() {
                   <div className="border-b border-border">
                     {incognitoSessions.length === 0 ? (
                       <div className="px-4 py-4 text-center text-[12px] text-text3 italic">
-                        No incognito sessions saved. Incognito sessions are auto-saved in the Privacy section when you disable incognito mode.
+                        No incognito sessions saved. Incognito chats are deleted permanently when closed.
                       </div>
                     ) : (
                       <div className="px-4 py-2 space-y-1 max-h-[240px] overflow-y-auto">

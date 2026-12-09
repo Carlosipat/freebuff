@@ -66,8 +66,11 @@ function stripStreamTags(text: string): string {
  */
 function stripJsonToolCalls(text: string): string {
   // Skip empty or non-JSON-looking strings
-  const trimmed = text.trim();
+  let trimmed = text.trim();
   if (!trimmed) return text;
+  // Unwrap markdown code fences if present
+  const fenceMatch = trimmed.match(/^```(?:json)?\s*\n?([\s\S]*?)```\s*$/);
+  if (fenceMatch) trimmed = fenceMatch[1].trim();
   if (!trimmed.startsWith('{')) return text;
 
   // Attempt 1: Full JSON parse (handles complete responses)

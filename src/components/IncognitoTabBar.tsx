@@ -1,8 +1,6 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { useApp } from '@/context/AppContext';
 import * as chatService from '@/services/chatService';
-import { saveHackingSession } from '@/services/hackSessionService';
-import { getUid } from '@/services/authService';
 
 
 export function IncognitoTabBar() {
@@ -53,30 +51,13 @@ export function IncognitoTabBar() {
     const remaining = incognitoSessions.filter(s => s.sessionId !== sessionId);
 
     if (remaining.length === 0) {
-      // Last tab — AUTO-SAVE all incognito sessions to KV BEFORE deleting from cache.
-      // This ensures conversations are preserved under Settings → Privacy → Incognito Chats.
-      // The save must happen BEFORE deleteIncognitoSession because that removes from cache.
-      const uid = getUid();
-      if (uid && uid !== 'guest') {
-        for (const { sessionId: sid, title } of incognitoSessions) {
-          // For the current session, messages are freshly saved in _currentMessages;
-          // for other sessions, they're in the incognito session cache (still intact here).
-          const messages = chatService.getIncognitoSession(sid);
-          if (messages.length > 0) {
-            try {
-              await saveHackingSession(sid, title || 'Incognito session', messages, Date.now());
-            } catch { /* ignore */ }
-          }
-        }
-      }
-
-      // Now safe to delete from cache and disable incognito
+      // Last tab — delete all incognito data permanently (no saving)
       chatService.deleteIncognitoSession(sessionId);
       chatService.clearAllIncognitoSessions();
       await actions.saveSetting('incognito', false);
       chatService.setIncognito(false);
       actions.clearIncognitoSessions();
-      actions.showToast('Incognito sessions saved to Privacy settings', 'info');
+      actions.showToast('Incognito session deleted permanently', 'info');
     } else {
       // Non-last tab: delete from cache only — sessions remain in cache for later recall
       chatService.deleteIncognitoSession(sessionId);

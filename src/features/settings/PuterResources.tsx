@@ -75,6 +75,7 @@ export function PuterResources() {
   const [sortKey, setSortKey] = useState<SortKey>('cost');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const refreshTimerRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  const syncingRef = useRef(false);
 
   // ─── Memoized sorted details (must be before any early return for hooks ordering) ───
 
@@ -103,6 +104,7 @@ export function PuterResources() {
       initialLoadDone.current = true;
       setUsageData(data);
       setLastUpdated(new Date());
+      window.dispatchEvent(new CustomEvent('retrai-puter-resources-updated', { detail: { source: 'settings' } }));
     } finally {
       setIsInitialScanning(false);
       setIsRefreshing(false);
@@ -125,6 +127,7 @@ export function PuterResources() {
       if (usageData) {
         saveUsageToKv(uid, { ...usageData, storageUsed: realBytes, lastScanAt: Date.now() });
       }
+      window.dispatchEvent(new CustomEvent('retrai-puter-resources-updated', { detail: { source: 'settings' } }));
     } finally {
       setIsScanning(false);
     }
@@ -138,6 +141,20 @@ export function PuterResources() {
     refreshTimerRef.current = setInterval(fetchUsage, 30000);
     return () => clearInterval(refreshTimerRef.current);
   }, [fetchUsage]);
+
+  // ─── Sync with sidebar indicator updates ───
+  useEffect(() => {
+    if (isGuest) return;
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.source === 'settings') return;
+      if (syncingRef.current) return;
+      syncingRef.current = true;
+      fetchUsage().finally(() => { syncingRef.current = false; });
+    };
+    window.addEventListener('retrai-puter-resources-updated', handler);
+    return () => window.removeEventListener('retrai-puter-resources-updated', handler);
+  }, [fetchUsage, isGuest]);
 
   // ─── Animate bars when component mounts ───
 

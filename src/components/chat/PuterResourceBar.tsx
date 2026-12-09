@@ -28,6 +28,7 @@ export function PuterResourceBar() {
   const [msToReset, setMsToReset] = useState(0);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const fetchDone = useRef(false);
+  const syncingRef = useRef(false);
 
   // Fetch data once on mount
   useEffect(() => {
@@ -62,6 +63,23 @@ export function PuterResourceBar() {
     if (isGuest) return;
     fetchPuterUsage(uid, { forceRefresh: true }).then(setData);
   }, [uid]);
+
+  // Sync with settings page resource updates
+  useEffect(() => {
+    if (isGuest) return;
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.source === 'sidebar') return;
+      if (syncingRef.current) return;
+      syncingRef.current = true;
+      fetchPuterUsage(uid).then((d) => {
+        setData(d);
+        syncingRef.current = false;
+      }).catch(() => { syncingRef.current = false; });
+    };
+    window.addEventListener('retrai-puter-resources-updated', handler);
+    return () => window.removeEventListener('retrai-puter-resources-updated', handler);
+  }, [uid, isGuest]);
 
   if (isGuest || !data) return null;
 
