@@ -273,6 +273,10 @@ export interface UserSettings {
   incognito?: boolean;
   /** Custom jailbreak / system prompt override — injected as the LAST system message */
   customJailbreak?: string;
+  /** Accent color (hex) applied to UI accent variables */
+  accentColor?: string;
+  /** Custom persona name/description prepended to system prompt */
+  customPersona?: string;
 
   // ─── AI Settings ───
   temperature?: number;
@@ -309,6 +313,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   bio: '',
   avatarUrl: '',
   sidebarAutoExpand: false,
+  accentColor: '#d97706',
   incognito: false,
   customJailbreak: '',
 

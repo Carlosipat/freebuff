@@ -29,8 +29,7 @@ import { detectCredentials, resetCredentialNotifications } from '@/utils/credent
 import { extractCodeBlocks } from '@/services/artifactService';
 import { guessFilenameFromCode } from '@/utils/helpers';
 import { saveHackEntry, loadHackHistory, clearHackHistory } from '@/services/hackHistoryService';
-import { HackProxyBar } from '@/components/chat/HackProxyBar';
-import { PuterResourceBar } from '@/components/chat/PuterResourceBar';
+
 import { setHackingMode } from '@/services/hackProxyService';
 import { registerHackingSession } from '@/services/chatService';
 import { SkillBadgeGroup } from './SkillBadge';
@@ -1092,6 +1091,7 @@ export function ChatView() {
       }
       setSessionId(sid);
       chatService.setCurrentSessionId(sid);
+      setInput('');
       setChatLoading(true);
       const msgs = await chatService.loadSession(sid);
       setMessages(msgs);
@@ -1104,6 +1104,7 @@ export function ChatView() {
       const sid = e.detail.sessionId;
       setSessionId(sid);
       chatService.setCurrentSessionId(sid);
+      setInput('');
       setShowWelcome(true);
       setMessages([]);
       setStreamingContent('');
@@ -1493,7 +1494,7 @@ export function ChatView() {
       : enabledTools;
 
     // Build system prompts — unified jailbreak applies in uncensored mode only
-    let modeSystemPrompt = state.settings.instructions || '';
+    let modeSystemPrompt = (state.settings.customPersona ? 'Persona: ' + state.settings.customPersona + '\n\n' : '') + (state.settings.instructions || '');
     if (effHackingMode) {
       modeSystemPrompt += '\n\n' + getUnifiedRetraiPrompt();
     }
@@ -1840,7 +1841,7 @@ export function ChatView() {
     let retryMatchedSkills: Skill[] = [];
     setActiveSkills(retryMatchedSkills);
 
-    let retryModeSystemPrompt = state.settings.instructions || '';
+    let retryModeSystemPrompt = (state.settings.customPersona ? 'Persona: ' + state.settings.customPersona + '\n\n' : '') + (state.settings.instructions || '');
     if (hackingMode) {
       retryModeSystemPrompt += '\n\n' + getUnifiedRetraiPrompt();
     }
@@ -2078,7 +2079,7 @@ export function ChatView() {
       {showWelcome && !hasMessages ? (
         <WelcomeScreen onPromptClick={handlePromptClick} />
       ) : (
-        <div id="messages" ref={messagesRef} className="flex-1 overflow-y-auto py-6 flex flex-col relative">
+        <div id="messages" ref={messagesRef} className="flex-1 overflow-y-auto mt-2 mx-2 sm:mx-3 rounded-[20px] border border-border bg-bg-2/40 py-5 flex flex-col relative">
           <div className="max-w-[800px] w-full mx-auto flex flex-col flex-1">
           {messages.map((msg, i) => {
             const isLast = i === messages.length - 1;
@@ -2174,7 +2175,6 @@ export function ChatView() {
       )}
 
       {/* Puter Resource Bar */}
-      <PuterResourceBar />
 
       {/* Input Area */}
       <InputBar
@@ -2205,11 +2205,6 @@ export function ChatView() {
         onSelectModel={(modelId) => { setSelectedModel(modelId); setShowModelDropdown(false); }}
         modelSelectorGroups={hackingMode ? getUncensoredModelSelectorGroups() : getModelSelectorGroups()}
         incognitoOn={incognitoOn}
-        proxyBar={
-          <HackProxyBar
-            hackingMode={hackingMode}
-          />
-        }
         hackingMode={hackingMode}
         onToggleHacking={() => {
           const next = !hackingMode;

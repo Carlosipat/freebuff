@@ -9,6 +9,7 @@ const ChatView = lazy(() => import('@/features/chat/ChatView').then(m => ({ defa
 const ConversationsView = lazy(() => import('@/features/conversations/ConversationsView').then(m => ({ default: m.ConversationsView })));
 const SettingsView = lazy(() => import('@/features/settings/SettingsView').then(m => ({ default: m.SettingsView })));
 const ToolsReference = lazy(() => import('@/features/tools/ToolsReference').then(m => ({ default: m.ToolsReference })));
+const DocumentsView = lazy(() => import('@/features/documents/DocumentsView').then(m => ({ default: m.DocumentsView })));
 const ArtifactsView = lazy(() => import('@/features/artifacts/ArtifactsView').then(m => ({ default: m.ArtifactsView })));
 const ArtifactPanel = lazy(() => import('@/features/artifacts/ArtifactPanel').then(m => ({ default: m.ArtifactPanel })));
 import * as artifactService from '@/services/artifactService';
@@ -21,7 +22,7 @@ import { ShareModal } from '@/components/ShareModal';
 import { ShortcutsModal } from '@/components/ShortcutsModal';
 import { ToastContainer } from '@/components/ToastContainer';
 import { IncognitoTabBar } from '@/components/IncognitoTabBar';
-import { MobileBottomNav } from '@/components/MobileBottomNav';
+
 import { initPuter } from '@/services/puter';
 const FileManager = lazy(() => import('@/features/storage/FileManager').then(m => ({ default: m.FileManager })));
 
@@ -32,7 +33,7 @@ import * as chatService from '@/services/chatService';
 import { saveHackingSession } from '@/services/hackSessionService';
 import { isHackingMode, setHackingMode } from '@/services/hackProxyService';
 import type { ViewType } from '@/types';
-import { applyTheme } from '@/utils/helpers';
+import { applyTheme, applyAccentColor } from '@/utils/helpers';
 
 function LoadingScreen() {
   return (
@@ -92,6 +93,12 @@ function MainLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 768);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(window.innerWidth <= 1280);
   const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    const handler = () => setSearchOpen(true);
+    window.addEventListener('retrai-open-search', handler);
+    return () => window.removeEventListener('retrai-open-search', handler);
+  }, []);
   const [shareOpen, setShareOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
@@ -464,9 +471,7 @@ function MainLayout() {
   }, [handleSignOut]);
 
   return (
-    <div id="app" className="flex h-screen overflow-hidden">
-      {/* Mobile padding to account for bottom nav */}
-      {isMobile && <div className="h-[56px] pb-[env(safe-area-inset-bottom,0px)] flex-shrink-0 md:hidden" />}
+    <div id="app" className="flex h-[100dvh] flex-col overflow-hidden">
       <Sidebar
         open={sidebarOpen}
         collapsed={sidebarCollapsed}
@@ -506,8 +511,6 @@ function MainLayout() {
           } else {
             // Save current view and navigate to settings
             previousViewRef.current = state.currentView || 'chat';
-            // Signal SettingsView to open the Account section when coming from profile
-            sessionStorage.setItem('retrai-settings-section', 'account');
             handleNavigate('settings');
             if (window.innerWidth > 1024) setSidebarCollapsed(false);
           }
@@ -532,6 +535,8 @@ function MainLayout() {
               }
             }}
             onSearch={() => setSearchOpen(true)}
+            onHistory={() => handleNavigate('conversations')}
+            onDocuments={() => handleNavigate('documents')}
             onShare={() => setShareOpen(true)}
             notificationsOn={state.settings.notificationsComplete ?? false}
             onToggleNotifications={() => {
@@ -629,7 +634,9 @@ function MainLayout() {
               <Route path="/projects" element={<ErrorBoundary name="ProjectsView"><ProjectsView /></ErrorBoundary>} />
               <Route path="/projects/:id" element={<ErrorBoundary name="ProjectsView"><ProjectsView /></ErrorBoundary>} />
               <Route path="/tools" element={<ErrorBoundary name="ToolsReference"><ToolsReference /></ErrorBoundary>} />
-              <Route path="/artifacts" element={<ErrorBoundary name="ArtifactsView"><ArtifactsView /></ErrorBoundary>} />
+                             <Route path="/artifacts" element={<ErrorBoundary name="ArtifactsView"><ArtifactsView /></ErrorBoundary>} />
+               <Route path="/documents" element={<ErrorBoundary name="DocumentsView"><DocumentsView /></ErrorBoundary>} />
+
               <Route path="/preview" element={<ErrorBoundary name="LivePreviewView"><LivePreviewView /></ErrorBoundary>} />
               <Route path="/files" element={<ErrorBoundary name="FileManager"><FileManager /></ErrorBoundary>} />
               <Route path="/imagestudio" element={<ErrorBoundary name="ImageStudio"><ImageStudio /></ErrorBoundary>} />
@@ -650,7 +657,7 @@ function MainLayout() {
               id="artifact-panel-container"
               className={`flex flex-col border-l border-border overflow-hidden ${
                 isMobile
-                  ? 'fixed bottom-0 left-0 right-0 z-50 h-[90vh] rounded-t-2xl shadow-[-8px_0_32px_rgba(0,0,0,0.3)] animate-slide-in-right'
+                  ? 'fixed inset-0 z-50 h-[100dvh] w-full bg-bg animate-slide-in-right'
                   : 'flex-shrink-0 animate-slide-in-right'
               } transition-[width] duration-[0.28s] ease-[cubic-bezier(.4,0,.2,1)]`}
               style={{
@@ -675,37 +682,6 @@ function MainLayout() {
           </>
         )}
       </div>
-      {/* Mobile bottom navigation (hidden on desktop) */}
-      {isMobile && (
-        <MobileBottomNav
-          currentView={state.currentView}
-          onNavigate={(view) => {
-            previousViewRef.current = state.currentView || 'chat';
-            handleNavigate(view);
-          }}
-          onNewChat={async () => {
-            if (newChatPendingRef.current) {
-              const existingId = chatService.getCurrentSessionId();
-              if (existingId) {
-                actions.navigate('chat');
-                window.dispatchEvent(new CustomEvent('retrai-new-chat', { detail: { sessionId: existingId } }));
-              }
-              return;
-            }
-            newChatPendingRef.current = true;
-            try {
-              chatService.setIncognito(state.settings.incognito ?? false);
-              const session = await chatService.createSession();
-              actions.navigate('chat');
-              window.dispatchEvent(new CustomEvent('retrai-new-chat', { detail: { sessionId: session.id } }));
-            } catch {
-              newChatPendingRef.current = false;
-              actions.showToast('Failed to create new chat', 'error');
-            }
-          }}
-          chatCount={state.chats.length}
-        />
-      )}
       <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       {state.showOnboarding && <Suspense fallback={<PageLoader />}><OnboardingModal /></Suspense>}      <ShortcutsModal
         open={shortcutsOpen}
@@ -779,6 +755,7 @@ export default function App() {
             const loaded = await actions.loadSettings();
             // Apply theme from loaded settings directly (avoid stale closure)
             applyTheme((loaded?.theme as 'dark' | 'light' | 'system') || 'dark');
+            if (loaded?.accentColor) applyAccentColor(loaded.accentColor);
             // Check if onboarding is completed
             if (!loaded?.onboardingCompleted) {
               actions.setShowOnboarding(true);

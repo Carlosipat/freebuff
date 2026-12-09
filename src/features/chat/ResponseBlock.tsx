@@ -40,23 +40,6 @@ export function ResponseBlock({
     <div className="flex flex-col items-stretch py-1 group max-sm:py-0.5 animate-slideUp">
       <div className="flex gap-3 px-6 max-md:px-3 max-sm:px-2 max-sm:gap-1.5">
         <div className="flex-1 min-w-0">
-          {/* Header — always shows 'Retrai' as the AI name */}
-          <div className="flex items-center gap-1.5 mb-1.5">
-            <span className="text-[12px] font-semibold" style={{ color: 'var(--text)' }}>
-              Retrai
-            </span>
-            {isStreaming && (
-              <span
-                className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-[4px] font-semibold"
-                style={{ backgroundColor: 'var(--accent-bg)', color: 'var(--accent)' }}
-              >
-                <span className="w-1 h-1 rounded-full inline-block animate-blink" style={{ backgroundColor: 'var(--accent)' }} />
-                <span className="w-1 h-1 rounded-full inline-block animate-blink" style={{ backgroundColor: 'var(--accent)', animationDelay: '0.2s' }} />
-                <span className="w-1 h-1 rounded-full inline-block animate-blink" style={{ backgroundColor: 'var(--accent)', animationDelay: '0.4s' }} />
-              </span>
-            )}
-          </div>
-
           {/* Response body — always visible */}
           {hasContent && (
             <ResponseBody content={content} isStreaming={isStreaming} citedBlocks={citedBlocks} documentSources={documentSources} />

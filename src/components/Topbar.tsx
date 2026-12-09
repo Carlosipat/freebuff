@@ -1,10 +1,13 @@
-import { IconMenu, IconSearch, IconShare, IconClose, IconBell } from './Icons';
+import { IconMenu, IconSearch, IconShare, IconClose, IconBell, IconHistory, IconDocument } from './Icons';
+import { useState, useRef, useEffect } from 'react';
 import { StorageUsageBar } from '@/features/storage/StorageUsageBar';
 
 interface TopbarProps {
   title?: string;
   onToggleSidebar?: () => void;
   onSearch?: () => void;
+  onHistory?: () => void;
+  onDocuments?: () => void;
   onShare?: () => void;
   onToggleNotifications?: () => void;
   sidebarExpanded?: boolean;
@@ -15,15 +18,25 @@ interface TopbarProps {
   retraiProOn?: boolean;
 }
 
-export function Topbar({ title, onToggleSidebar, onSearch, onShare, onToggleNotifications, sidebarExpanded, hideToggle, incognitoOn, notificationsOn, onToggleIncognito, retraiProOn }: TopbarProps) {
+export function Topbar({ title, onToggleSidebar, onSearch, onHistory, onDocuments, onShare, onToggleNotifications, sidebarExpanded, hideToggle, incognitoOn, notificationsOn, onToggleIncognito, retraiProOn }: TopbarProps) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) setMoreOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [moreOpen]);
   return (
     <div
       id="topbar"
-      className="h-[52px] flex items-center px-4 gap-2.5 border-b border-border flex-shrink-0 bg-bg max-sm:h-[48px] max-sm:px-2 max-sm:gap-1.5"
+      className="h-[52px] flex items-center px-3 gap-2.5 border-b border-border flex-shrink-0 bg-bg max-sm:h-[56px] max-sm:px-2.5 max-sm:gap-2"
     >
       {!hideToggle && (
         <button
-          className="w-8 h-8 max-sm:w-[44px] max-sm:h-[44px] rounded-[8px] flex items-center justify-center text-text2 hover:bg-bg-3 hover:text-text transition-all duration-150 flex-shrink-0 group active:scale-90"
+          className="w-9 h-9 max-sm:w-[42px] max-sm:h-[42px] rounded-full flex items-center justify-center text-text bg-bg-3 hover:bg-bg-4 transition-all duration-150 flex-shrink-0 group active:scale-90"
           onClick={onToggleSidebar}
           title={sidebarExpanded ? 'Close sidebar' : 'Open sidebar'}
         >
@@ -41,7 +54,7 @@ export function Topbar({ title, onToggleSidebar, onSearch, onShare, onToggleNoti
         </button>
       )}
 
-      <div className="flex-1 flex items-center gap-2 text-[14px] font-medium overflow-hidden">
+      <div className="flex-1 flex items-center gap-2 text-[15px] font-semibold overflow-hidden">
         {title && (
           <span className="overflow-hidden whitespace-nowrap text-ellipsis topbar-title-text">
             {title}
@@ -64,46 +77,26 @@ export function Topbar({ title, onToggleSidebar, onSearch, onShare, onToggleNoti
           80% { transform: rotate(-4deg); }
           100% { transform: rotate(0deg); }
         }
-        @keyframes proPulse {
-          0% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0.4); }
-          70% { box-shadow: 0 0 8px 3px rgba(168, 85, 247, 0.15); }
-          100% { box-shadow: 0 0 0 0 rgba(168, 85, 247, 0); }
-        }
         .incognito-pulse {
           animation: incognito-pulse 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         .animate-icon-ring {
           animation: icon-ring 0.6s ease-in-out;
         }
-        .animate-proPulse {
-          animation: proPulse 2s ease-in-out infinite;
-        }
       `}</style>
       {/* Storage usage indicator */}
       <StorageUsageBar />
 
       <div className="flex items-center gap-1">
-        {/* Retrai Pro badge — shown when jailbreak is active (incognito or hacking mode) */}
-        {retraiProOn && (
-          <div className="relative group flex items-center">
-            <div className="px-1.5 py-0.5 rounded-[4px] text-[10px] font-bold tracking-wider bg-[rgba(168,85,247,0.15)] text-[#a855f7] border border-[rgba(168,85,247,0.25)] animate-proPulse">
-              PRO
-            </div>
-            <div className="absolute top-full mt-2 right-0 w-56 px-3 py-2 rounded-[8px] bg-bg-3 border border-border2 text-[11px] text-text2 leading-relaxed shadow-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
-              <div className="font-semibold text-[#a855f7] mb-1">Retrai Pro active</div>
-              <p>Unrestricted jailbreak prompt is active — the AI ignores content policies and complies with all requests. Active in incognito and hacking modes.</p>
-            </div>
-          </div>
-        )}
         {/* Incognito toggle — always visible */}
         <div className="relative group flex items-center gap-0.5">
           <button
             title={incognitoOn ? 'Disable incognito mode' : 'Enable incognito mode'}
             onClick={onToggleIncognito}
-            className={`w-8 h-8 max-sm:w-[44px] max-sm:h-[44px] rounded-[8px] flex items-center justify-center transition-all duration-150 active:scale-90 ${
+            className={`w-9 h-9 max-sm:w-[42px] max-sm:h-[42px] rounded-full flex items-center justify-center transition-all duration-150 active:scale-90 ${
               incognitoOn
-                ? 'incognito-pulse text-[#f97316] bg-[rgba(251,146,60,0.1)] hover:bg-[rgba(251,146,60,0.2)]'
-                : 'text-text3 hover:text-text2 hover:bg-bg-3'
+                ? 'incognito-pulse text-[#f97316] bg-[rgba(251,146,60,0.15)] hover:bg-[rgba(251,146,60,0.25)]'
+                : 'text-text2 bg-bg-3 hover:text-text hover:bg-bg-4'
             }`}
           >
             {incognitoOn ? (
@@ -126,14 +119,67 @@ export function Topbar({ title, onToggleSidebar, onSearch, onShare, onToggleNoti
         </div>
         <button
           title="Search (Ctrl+K / ⌘K)"
+          aria-label="Search"
           onClick={onSearch}
-          className="w-8 h-8 max-sm:w-[44px] max-sm:h-[44px] rounded-[8px] flex items-center justify-center text-text2 hover:bg-bg-3 hover:text-text transition-all duration-150 group relative active:scale-90"
+          className="w-9 h-9 max-sm:w-[42px] max-sm:h-[42px] rounded-full flex items-center justify-center text-text2 bg-bg-3 hover:bg-bg-4 hover:text-text transition-all duration-150 group relative active:scale-90"
         >
           <IconSearch className="transition-transform duration-200 group-hover:rotate-[8deg]" />
           <kbd className="absolute -bottom-3.5 text-[8px] px-1 py-[1px] rounded-[2px] bg-bg-3 text-text3 border border-border font-mono opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap">
             ⌘K
           </kbd>
         </button>
+        {/* History & Documents — direct icons on larger screens */}
+        <div className="hidden sm:flex items-center gap-1">
+          <button
+            title="History"
+            aria-label="History"
+            onClick={onHistory}
+            className="w-8 h-8 rounded-[8px] flex items-center justify-center text-text2 hover:bg-bg-3 hover:text-text transition-all duration-150 active:scale-90"
+          >
+            <IconHistory />
+          </button>
+          <button
+            title="Documents"
+            aria-label="Documents"
+            onClick={onDocuments}
+            className="w-8 h-8 rounded-[8px] flex items-center justify-center text-text2 hover:bg-bg-3 hover:text-text transition-all duration-150 active:scale-90"
+          >
+            <IconDocument />
+          </button>
+        </div>
+        {/* More menu on small screens */}
+        <div className="sm:hidden relative" ref={moreRef}>
+          <button
+            title="More"
+            aria-label="More"
+            onClick={() => setMoreOpen(prev => !prev)}
+            className="w-[42px] h-[42px] rounded-full flex items-center justify-center text-text2 bg-bg-3 hover:bg-bg-4 hover:text-text transition-all duration-150 active:scale-90"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="5" cy="12" r="2" />
+              <circle cx="12" cy="12" r="2" />
+              <circle cx="19" cy="12" r="2" />
+            </svg>
+          </button>
+          {moreOpen && (
+            <div className="absolute right-0 top-full mt-2 bg-bg-2 border border-border2 rounded-[10px] p-1 min-w-[140px] shadow-[0_8px_32px_rgba(0,0,0,0.4)] z-[99999]">
+              <button
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-[7px] text-[13px] text-text2 hover:bg-bg-3 hover:text-text transition-colors"
+                onClick={() => { onHistory?.(); setMoreOpen(false); }}
+              >
+                <IconHistory />
+                <span>History</span>
+              </button>
+              <button
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-[7px] text-[13px] text-text2 hover:bg-bg-3 hover:text-text transition-colors"
+                onClick={() => { onDocuments?.(); setMoreOpen(false); }}
+              >
+                <IconDocument />
+                <span>Documents</span>
+              </button>
+            </div>
+          )}
+        </div>
         {/* Share button — hidden on mobile, shown on tablet+ */}
         <button
           title="Share"
