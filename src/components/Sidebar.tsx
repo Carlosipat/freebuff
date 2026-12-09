@@ -306,6 +306,17 @@ export function Sidebar({
 
           {/* Nav items */}
           <nav className="mt-3 flex flex-col gap-0.5">
+            <button
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-[10px] text-[15.5px] font-medium transition-colors duration-150 text-accent hover:bg-bg-3/60"
+              onClick={() => {
+                onNewChat?.();
+                if (window.innerWidth < 768) onToggle?.();
+              }}
+              title="New Chat (⌘N)"
+            >
+              <span className="flex-shrink-0"><IconNewChat className="w-[19px] h-[19px]" /></span>
+              <span>New Chat</span>
+            </button>
             {navItems.map((item) => {
               const to = item.view === 'chat' ? '/conversations' : `/${item.view}`;
               const isActive = location.pathname === to ||
@@ -362,15 +373,6 @@ export function Sidebar({
           )}
 
           <div className="flex-1 overflow-y-auto overflow-x-hidden mt-3">
-            {/* New conversation shortcut at top */}
-            <button
-              className="w-full flex items-center gap-2.5 px-3 py-2.5 mx-2 rounded-[10px] text-text2 hover:bg-bg-3/60 hover:text-text transition-colors mb-1"
-              onClick={onNewChat}
-              title="New Chat (⌘N)"
-            >
-              <IconNewChat className="w-[17px] h-[17px] shrink-0 text-accent" />
-              <span className="text-[14px] font-medium">New Chat</span>
-            </button>
             {chats.length === 0 && (
               <div className="px-5 py-8 text-center">
                 <div className="text-[13px] text-text2 font-medium mb-1">No conversations yet</div>
