@@ -360,6 +360,7 @@ export function MessageBubble({
   onUserRetry,
 }: MessageBubbleProps) {
   const [justCopied, setJustCopied] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const isUser = message.role === 'user'
   const content = isStreaming && streamingContent !== undefined ? streamingContent : message.content
 
@@ -446,14 +447,25 @@ export function MessageBubble({
         <div className="flex gap-3 px-6 max-md:px-3 max-sm:px-2">
           <div className="w-7 flex-shrink-0" />
           <div className="flex-1 min-w-0 pt-2">
-            <div className="text-[11px] font-medium text-text3 mb-1">Sources</div>
-            <ul className="list-disc pl-4 space-y-0.5">
-              {sourceLinks.map((source) => (
-                <li key={source.url} className="text-[11px]">
-                  <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline break-all">{source.title || source.url}</a>
-                </li>
-              ))}
-            </ul>
+            <button
+              type="button"
+              onClick={() => setSourcesOpen((v) => !v)}
+              className="flex items-center gap-1 text-[11px] font-medium text-text3 hover:text-text transition-colors mb-1"
+            >
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className={`transition-transform ${sourcesOpen ? 'rotate-90' : ''}`}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+              Sources ({sourceLinks.length})
+            </button>
+            {sourcesOpen && (
+              <ul className="list-disc pl-4 space-y-0.5">
+                {sourceLinks.map((source) => (
+                  <li key={source.url} className="text-[11px]">
+                    <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline break-all">{source.title || source.url}</a>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       )}
