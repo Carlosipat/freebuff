@@ -2,7 +2,7 @@
  * FloatingMenu.tsx — small context menu shown at a press point.
  *
  * Rendered in a portal so it is not clipped by scrolling panes.
- * Closes on backdrop tap, Escape, or an item click.
+ * Closes on a real pointer-down outside the menu, Escape, or an item click.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -18,13 +18,6 @@ interface FloatingMenuProps {
 export function FloatingMenu({ x, y, onClose, children }: FloatingMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
-  // Ignore the synthetic click that follows a long-press so the menu
-  // does not close the instant it opens on touch screens.
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const t = window.setTimeout(() => setReady(true), 800);
-    return () => window.clearTimeout(t);
-  }, []);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -43,16 +36,31 @@ export function FloatingMenu({ x, y, onClose, children }: FloatingMenuProps) {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+
+    // Close on a real pointer-down outside the menu. We attach after a short
+    // delay so the long-press that opened the menu (and its synthetic click)
+    // cannot close it. A pointer-down inside the menu is ignored so item
+    // clicks still work.
+    let pd: ((e: PointerEvent) => void) | null = null;
+    const timer = window.setTimeout(() => {
+      pd = (e: PointerEvent) => {
+        if (ref.current && ref.current.contains(e.target as Node)) return;
+        onClose();
+      };
+      document.addEventListener('pointerdown', pd, true);
+    }, 100);
+
+    const cleanup = () => {
+      window.clearTimeout(timer);
+      if (pd) document.removeEventListener('pointerdown', pd, true);
+      window.removeEventListener('keydown', onKey);
+    };
+    return cleanup;
   }, [onClose]);
 
   return createPortal(
     <>
-      <div
-        className="fixed inset-0 z-[900]"
-        onClick={() => { if (ready) onClose(); }}
-        onContextMenu={(e) => { e.preventDefault(); onClose(); }}
-      />
+      <div className="fixed inset-0 z-[900]" />
       <div
         ref={ref}
         style={{ position: 'fixed', left: pos.left, top: pos.top }}
