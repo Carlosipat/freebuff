@@ -523,7 +523,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const loadChatsCb = useCallback(async () => {
     const chats = await chatService.loadChatIndex();
-    dispatch({ type: 'SET_CHATS', chats });
+    // Deduplicate by id to prevent duplicate "new conversation" entries
+    const seen = new Set<string>();
+    const unique = chats.filter((c) => {
+      if (seen.has(c.id)) return false;
+      seen.add(c.id);
+      return true;
+    });
+    dispatch({ type: 'SET_CHATS', chats: unique });
   }, []);
 
   const loadArtifactsCb = useCallback(async () => {
