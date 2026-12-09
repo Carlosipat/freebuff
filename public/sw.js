@@ -1,4 +1,4 @@
-const CACHE = 'retrai-v6';
+const CACHE = 'retrai-v7';
 const STATIC_CACHE = 'retrai-static-v6';
 
 /**
@@ -6,7 +6,7 @@ const STATIC_CACHE = 'retrai-static-v6';
  * logic or caching strategy. The version is only used for logging — the
  * browser detects SW updates by byte-comparing the file.
  */
-const SW_VERSION = '6';
+const SW_VERSION = '7';
 
 const PRECACHE = [
   '/',

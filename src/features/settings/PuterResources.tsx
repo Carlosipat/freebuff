@@ -3,7 +3,7 @@ import { useApp } from '@/context/AppContext';
 import { getUid } from '@/services/authService';
 import { useSyncExternalStore } from 'react';
 import { subscribeUsage, getUsageState, refreshUsage, formatDollars } from '@/services/usageStore';
-import { calculateUserStorageUsed, formatBytes } from '@/services/puterUsageService';
+import { calculateUserStorageUsed, formatBytes } from '@/services/storageUsageService';
 
 export function PuterResources() {
   const { state } = useApp();

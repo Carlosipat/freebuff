@@ -90,7 +90,14 @@ function ChatViewWrapper() {
 function MainLayout() {
   const { state, actions } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 768);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(window.innerWidth <= 1280);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    const saved = localStorage.getItem('sidebarCollapsed');
+    if (saved !== null) return saved === 'true';
+    return window.innerWidth <= 1280;
+  });
+  useEffect(() => {
+    localStorage.setItem('sidebarCollapsed', String(sidebarCollapsed));
+  }, [sidebarCollapsed]);
   const [searchOpen, setSearchOpen] = useState(false);
 
   useEffect(() => {
