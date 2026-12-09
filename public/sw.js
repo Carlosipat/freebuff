@@ -1,12 +1,12 @@
-const CACHE = 'retrai-v5';
-const STATIC_CACHE = 'retrai-static-v5';
+const CACHE = 'retrai-v6';
+const STATIC_CACHE = 'retrai-static-v6';
 
 /**
  * Bump this version string whenever you make changes to the service worker
  * logic or caching strategy. The version is only used for logging — the
  * browser detects SW updates by byte-comparing the file.
  */
-const SW_VERSION = '5';
+const SW_VERSION = '6';
 
 const PRECACHE = [
   '/',
