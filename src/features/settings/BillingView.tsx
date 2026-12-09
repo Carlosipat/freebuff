@@ -1,8 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useApp } from '@/context/AppContext';
+import { useSyncExternalStore } from 'react';
+import { subscribeUsage, getUsageState, refreshUsage, formatDollars } from '@/services/usageStore';
 
 export function BillingView() {
   const { state, actions } = useApp();
+  const usage = useSyncExternalStore(subscribeUsage, getUsageState, getUsageState);
+  useEffect(() => { refreshUsage(); }, []);
 
   return (
     <div className="animate-slide-down">
@@ -23,6 +27,14 @@ export function BillingView() {
           All operations run through Puter's cloud infrastructure — AI chat, file storage,
           web search, and more. No separate backend or API keys needed.
         </p>
+      </div>
+
+      {/* Usage summary */}
+      <div className="px-4 py-3 border-b border-border">
+        <div className="text-[11px] font-bold text-text3 uppercase tracking-[0.07em] mb-2">This month's usage</div>
+        <div className="text-[13px] font-medium tabular-nums">
+          {formatDollars(usage.used)} used of {formatDollars(usage.allowance)} ({usage.allowance > 0 ? Math.round((usage.remaining / usage.allowance) * 100) : 0}% remaining)
+        </div>
       </div>
 
       {/* Plan Cards */}

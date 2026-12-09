@@ -114,6 +114,16 @@ export type RetraiErrorCategory =
   | 'context_length'
   | 'unknown';
 
+export function normalizePuterError(err: any): any {
+  const msg = (err?.message || String(err || '')).toLowerCase();
+  if (msg.includes('insufficient_funds') || msg.includes('insufficient funds') || msg.includes('402')) {
+    const e = new Error("You've used this month's credits. See Billing to upgrade.");
+    (e as any).code = 'insufficient_funds';
+    return e;
+  }
+  return err;
+}
+
 export function categorizeError(err: unknown): RetraiErrorCategory {
   const msg = String((err as Error)?.message || err || '').toLowerCase();
   const status = (err as { status?: number })?.status;
@@ -463,7 +473,8 @@ export async function chatStream(
         model: currentModel,
         onChunk,
         onDone: (response) => {
-          onDone(response);
+                     onDone(response);
+           import('@/services/usageStore').then((m) => m.notifyAiCallFinished()).catch(() => {});
         },
         onError: (err) => {
           // Don't call onError for retryable errors — we'll retry
@@ -497,7 +508,9 @@ export async function chatStream(
           category: categorizeError(err),
           attempts: attempt + 1,
         });
-        onError(err);
+                 onError(normalizePuterError(err));
+     import('@/services/usageStore').then((m) => m.notifyAiCallFinished()).catch(() => {});
+         import('@/services/usageStore').then((m) => m.notifyAiCallFinished()).catch(() => {});
         throw err;
       }
     }
@@ -505,7 +518,8 @@ export async function chatStream(
 
   // Should never reach here, but TypeScript requires it
   const finalErr = lastErr || new Error('Unknown error');
-  onError(finalErr);
+       onError(normalizePuterError(finalErr));
+     import('@/services/usageStore').then((m) => m.notifyAiCallFinished()).catch(() => {});
   throw finalErr;
 }
 
@@ -636,19 +650,22 @@ async function chatStreamSingleAttempt(
 
     if (aborted) {
       await reportStopReason();
-      onDone(fullResponse);
+               onDone(fullResponse);
+         import('@/services/usageStore').then((m) => m.notifyAiCallFinished()).catch(() => {});
       return fullResponse;
     }
 
     // Analyze and report stop reason before calling onDone
     await reportStopReason();
-    onDone(fullResponse);
+             onDone(fullResponse);
+         import('@/services/usageStore').then((m) => m.notifyAiCallFinished()).catch(() => {});
     return fullResponse;
   } catch (err: any) {
     clearTimeout(timeoutId);
 
     if (err?.name === 'AbortError' || aborted) {
-      onDone(fullResponse);
+               onDone(fullResponse);
+         import('@/services/usageStore').then((m) => m.notifyAiCallFinished()).catch(() => {});
       return fullResponse;
     }
 
@@ -698,7 +715,8 @@ async function chatStreamSingleAttempt(
 
         // Then try flattened non-streaming
         const response = await chatNonStreaming(formatted, options);
-        onDone(response);
+                   onDone(response);
+           import('@/services/usageStore').then((m) => m.notifyAiCallFinished()).catch(() => {});
         return response;
       } catch (flattenErr: any) {
         console.warn('[aiService] All flattened fallbacks failed:', flattenErr?.message);
@@ -714,7 +732,8 @@ async function chatStreamSingleAttempt(
           fullResponse = response;
           onChunk(fullResponse, fullResponse);
         }
-        onDone(fullResponse);
+                 onDone(fullResponse);
+         import('@/services/usageStore').then((m) => m.notifyAiCallFinished()).catch(() => {});
         return fullResponse;
       } catch (fallbackErr: any) {
         console.warn('[aiService] Non-streaming fallback also failed:', {
@@ -725,7 +744,9 @@ async function chatStreamSingleAttempt(
       }
     }
 
-    onError(err);
+             onError(normalizePuterError(err));
+     import('@/services/usageStore').then((m) => m.notifyAiCallFinished()).catch(() => {});
+         import('@/services/usageStore').then((m) => m.notifyAiCallFinished()).catch(() => {});
     throw err;
   }
 }
