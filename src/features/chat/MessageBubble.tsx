@@ -172,6 +172,20 @@ export function MessageBubble({
   const isUser = message.role === 'user'
   const content = isStreaming && streamingContent !== undefined ? streamingContent : message.content
 
+  // Extract source links from the assistant response (used when web search is auto-enabled)
+  const sourceLinks = useMemo(() => {
+    if (isUser) return []
+    const stripped = content.replace(/```[\s\S]*?```/g, '')
+    const urls = new Set<string>()
+    const regex = /https?:\/\/[^\s<>)"']+/g
+    let m
+    while ((m = regex.exec(stripped)) !== null) {
+      const url = m[0].replace(/[.,;:!?]+$/, '')
+      urls.add(url)
+    }
+    return Array.from(urls).slice(0, 10)
+  }, [content, isUser])
+
   // ─── User Message ───
   if (isUser) {
     return (
@@ -225,6 +239,23 @@ export function MessageBubble({
         citedBlocks={message.citedBlocks}
         documentSources={message.documentSources}
       />
+
+      {/* Source links (auto web search) */}
+      {!isStreaming && sourceLinks.length > 0 && (
+        <div className="flex gap-3 px-6 max-md:px-3 max-sm:px-2">
+          <div className="w-7 flex-shrink-0" />
+          <div className="flex-1 min-w-0 pt-2">
+            <div className="text-[11px] font-medium text-text3 mb-1">Sources</div>
+            <ul className="list-disc pl-4 space-y-0.5">
+              {sourceLinks.map((url) => (
+                <li key={url} className="text-[11px]">
+                  <a href={url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline break-all">{url}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
 
       {/* Interrupted response banner — always visible, not just on hover */}
       {!isStreaming && content && content.includes('*(Response interrupted)*') && (

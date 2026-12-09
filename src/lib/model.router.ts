@@ -8,6 +8,15 @@ const WEB_SEARCH_KEYWORDS = [
   'search', 'latest', 'current', 'news', 'today', 'recent', 'find info',
   'look up', '2024', '2025', '2026', 'trending', 'breaking', 'headlines',
   'what is happening', 'search for',
+  // Current-fact phrases the old list missed: price, score, weather, who holds
+  // a job now, release dates, and "as of now" style wording.
+  'price of', 'cost of', 'stock price', 'exchange rate', 'weather',
+  'score', 'who won', 'who is the', 'where is the', 'when is the',
+  'release date', 'is it still', 'still true', 'right now', 'at the moment',
+  'this week', 'this month', 'this year', 'yesterday', 'tonight',
+  'latest version', 'update', 'announced', 'launched', 'released',
+  'live score', 'standings', 'traffic', 'how much is', 'how much does',
+  'what time', 'as of now', 'as of today', 'nowadays',
 ];
 
 const RESEARCH_KEYWORDS = [
@@ -221,8 +230,21 @@ export function detectIntent(
     return 'research';
   }
 
+  // 6b. Strong coding signals win over weak web words like 'update'.
+  // This check runs before web search so code questions stay code.
+  const STRONG_CODING_SIGNALS = [
+    'function', 'debug', 'refactor', 'implement', 'npm', 'typescript',
+    'javascript', 'python', 'sql', '```', 'const ', 'let ', '=>',
+  ];
+  if (STRONG_CODING_SIGNALS.some(kw => text.includes(kw))) {
+    return 'coding';
+  }
+
   // 7. Web search — check for time-sensitive or search keywords
-  if (WEB_SEARCH_KEYWORDS.some(kw => text.includes(kw))) {
+  const currentYear = new Date().getFullYear();
+  const mentionsRecentYear = new RegExp(`\\b20${String(currentYear).slice(2)}`).test(text)
+    || new RegExp(`\\b20${String(currentYear - 1).slice(2)}`).test(text);
+  if (mentionsRecentYear || WEB_SEARCH_KEYWORDS.some(kw => text.includes(kw))) {
     return 'web_search';
   }
 

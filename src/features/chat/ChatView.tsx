@@ -403,7 +403,6 @@ export function ChatView() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [showModelDropdown, setShowModelDropdown] = useState(false);
   const [selectedModel, setSelectedModel] = useState(state.settings.defaultModel || 'deepseek/deepseek-v4-flash');
-  const [webSearchOn, setWebSearchOn] = useState(true);
   const [useTools, setUseTools] = useState(true);
   const [incognitoOn, setIncognitoOn] = useState(state.settings.incognito ?? false);
   const [newAttachments, setNewAttachments] = useState<Attachment[]>([]);
@@ -1406,7 +1405,6 @@ export function ChatView() {
           setSelectedModel('meta-llama/llama-4-scout');
           setHackingMode(true);
           setHackingMode(true);
-          setWebSearchOn(false);
           // Update local effective mode immediately (React state update is async)
           effHackingMode = true;
           // Register the current session as a hacking session (session already exists)
@@ -1518,6 +1516,11 @@ export function ChatView() {
       routeResultRef.current = null;
     }
 
+    const needsWebSearch =
+      !effHackingMode &&
+      state.settings.webSearch !== false &&
+      (routeResult?.intent === 'web_search' || routeResult?.intent === 'research');
+
     // Compress long text for AI readability
     const compressed = compressLongText(finalText);
     if (compressed.wasCompressed) {
@@ -1539,8 +1542,8 @@ export function ChatView() {
       onToolCall: (toolName, status) => {
         // Tool progress is shown inline in the chat — no HackingLab needed
       },
-      webSearchOn,
-      latestNews: webSearchOn,
+      webSearchOn: needsWebSearch,
+      latestNews: needsWebSearch,
       attachments: allChatAttachments,
       useTools: (toolsActive || effHackingMode),
       reasoningEffort: getEffortForIntent(routeResult?.intent || 'general'),
@@ -1750,7 +1753,7 @@ export function ChatView() {
         }
       },
     });
-  }, [isStreaming, selectedModel, incognitoOn, webSearchOn, hackingMode, useTools, skills, actions, refreshMessages, newAttachments, registeredTools, state.settings, state.currentProjectId, state.quotaCountdown]);
+  }, [isStreaming, selectedModel, incognitoOn, hackingMode, useTools, skills, actions, refreshMessages, newAttachments, registeredTools, state.settings, state.currentProjectId, state.quotaCountdown]);
 
   useEffect(() => {
     sendTextRef.current = sendText;
@@ -1855,13 +1858,18 @@ export function ChatView() {
       retryModelId = selectedModel;
     }
 
+    const retryNeedsWebSearch =
+      !hackingMode &&
+      state.settings.webSearch !== false &&
+      (routeResultRef.current?.intent === 'web_search' || routeResultRef.current?.intent === 'research');
+
     await chatService.retryLastMessage({
       model: retryModelId,
       includeMemories: state.settings.memory,
       systemPrompt: retryModeSystemPrompt.trim() || undefined,
       skillPrompt: retrySkillPrompt,
-      webSearchOn,
-      latestNews: webSearchOn,
+      webSearchOn: retryNeedsWebSearch,
+      latestNews: retryNeedsWebSearch,
       useTools: toolsActive || hackingMode,
       reasoningEffort: getEffortForIntent(routeResultRef.current?.intent || 'general'),
       hackingMode,
@@ -1929,7 +1937,7 @@ export function ChatView() {
         );
       },
     });
-  }, [isStreaming, selectedModel, incognitoOn, webSearchOn, useTools, skills, actions, refreshMessages, notifyCompletion]);
+  }, [isStreaming, selectedModel, incognitoOn, useTools, skills, actions, refreshMessages, notifyCompletion]);
 
   const handleRegenerate = useCallback(async (messageId: string) => {
     const idx = messages.findIndex(m => m.id === messageId);
@@ -2197,14 +2205,12 @@ export function ChatView() {
           }
           setHackingMode(next);
           if (next) {
-            setWebSearchOn(false);
             const sid = chatService.getCurrentSessionId();
             if (sid) {
               registerHackingSession(sid, '', Date.now());
             }
             actions.showToast('Uncensored mode ON', 'info');
           } else {
-            setWebSearchOn(true);
             actions.showToast('Uncensored mode OFF', 'info');
           }
         }}
