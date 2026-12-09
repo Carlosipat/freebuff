@@ -88,7 +88,7 @@ function ChatViewWrapper() {
 }
 
 function MainLayout() {
-  const { state, actions } = useApp();
+  const { state, actions, dispatch } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 768);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     const saved = localStorage.getItem('sidebarCollapsed');
@@ -236,6 +236,12 @@ function MainLayout() {
   const handleClosePanel = useCallback(() => {
     actions.closeArtifactPanel();
   }, [actions]);
+
+  const handleSaveArtifact = useCallback((artifact: any, content: string) => {
+    const updated = { ...artifact, content };
+    dispatch({ type: 'SET_ACTIVE_ARTIFACT', artifact: updated });
+    actions.showToast('Artifact updated', 'success');
+  }, [actions, dispatch]);
 
   const handleDeleteArtifact = useCallback(async (id: string) => {
     const uid = getUid();
@@ -656,6 +662,7 @@ function MainLayout() {
                 artifact={state.activeArtifact}
                 onClose={handleClosePanel}
                 onDelete={handleDeleteArtifact}
+                onSave={handleSaveArtifact}
               />
               </Suspense>
             </div>

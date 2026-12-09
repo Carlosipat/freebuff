@@ -14,6 +14,8 @@ interface ArtifactPanelProps {
   onClose: () => void;
   /** Called when the user switches to a different artifact tab */
   onArtifactChange?: (artifact: Artifact) => void;
+  /** Called when the user saves edited content */
+  onSave?: (artifact: Artifact, content: string) => void;
   /** Initial view mode */
   initialViewMode?: ArtifactViewMode;
 }
@@ -25,11 +27,14 @@ export function ArtifactPanel({
   allArtifacts,
   onClose,
   onArtifactChange,
+  onSave,
   initialViewMode = 'preview',
 }: ArtifactPanelProps) {
   const [viewMode, setViewMode] = useState<ArtifactViewMode>(initialViewMode);
   const [reloadKey, setReloadKey] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(activeArtifact.content);
   const panelRef = useRef<HTMLDivElement>(null);
 
   const currentIndex = allArtifacts.findIndex(a => a.id === activeArtifact.id);
@@ -90,7 +95,9 @@ export function ArtifactPanel({
     if (!hasPreview && viewMode === 'preview') {
       setViewMode('code');
     }
-  }, [activeArtifact.id, hasPreview, viewMode]);
+    setEditing(false);
+    setDraft(activeArtifact.content);
+  }, [activeArtifact.id, hasPreview, viewMode, activeArtifact.content]);
 
   // Determine which view to show
   const showPreview = viewMode === 'preview' && hasPreview;
@@ -128,7 +135,15 @@ export function ArtifactPanel({
             onDownloadFile={handleDownload}
           />
         )}
-        {showCode && (
+        {showCode && editing && (
+          <textarea
+            className="w-full h-full p-4 font-mono text-[13px] bg-bg text-text resize-none outline-none"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            spellCheck={false}
+          />
+        )}
+        {showCode && !editing && (
           <ArtifactRenderer
             type="code"
             content={activeArtifact.content}
@@ -153,6 +168,35 @@ export function ArtifactPanel({
           </span>
         </div>
 
+        {/* Edit / Save / Cancel buttons */}
+        {!editing && (
+          <button
+            onClick={() => { setDraft(activeArtifact.content); setEditing(true); }}
+            className="px-2 py-1 rounded-md text-[10px] text-text3 hover:text-text hover:bg-bg-3 transition-colors"
+            title="Edit content"
+          >
+            Edit
+          </button>
+        )}
+        {editing && (
+          <>
+            <button
+              onClick={() => { setEditing(false); setDraft(activeArtifact.content); }}
+              className="px-2 py-1 rounded-md text-[10px] text-text3 hover:text-text hover:bg-bg-3 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={() => {
+                if (onSave) onSave(activeArtifact, draft);
+                setEditing(false);
+              }}
+              className="px-2 py-1 rounded-md text-[10px] text-accent hover:bg-accent/10 transition-colors"
+            >
+              Save
+            </button>
+          </>
+        )}
         {/* Copy button */}
         <button
           onClick={handleCopyContent}
