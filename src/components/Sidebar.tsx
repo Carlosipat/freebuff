@@ -362,6 +362,15 @@ export function Sidebar({
           )}
 
           <div className="flex-1 overflow-y-auto overflow-x-hidden mt-3">
+            {/* New conversation shortcut at top */}
+            <button
+              className="w-full flex items-center gap-2.5 px-3 py-2.5 mx-2 rounded-[10px] text-text2 hover:bg-bg-3/60 hover:text-text transition-colors mb-1"
+              onClick={onNewChat}
+              title="New Chat (⌘N)"
+            >
+              <IconNewChat className="w-[17px] h-[17px] shrink-0 text-accent" />
+              <span className="text-[14px] font-medium">New conversation</span>
+            </button>
             {chats.length === 0 && (
               <div className="px-5 py-8 text-center">
                 <div className="text-[13px] text-text2 font-medium mb-1">No conversations yet</div>
@@ -505,14 +514,6 @@ export function Sidebar({
               <IconSettings className="w-[16px] h-[16px]" />
             </button>
 
-            {/* New chat */}
-            <button
-              className="w-9 h-9 rounded-full flex items-center justify-center bg-text text-bg hover:opacity-85 transition-opacity flex-shrink-0"
-              onClick={onNewChat}
-              title="New Chat (⌘N)"
-            >
-              <IconNewChat className="w-[18px] h-[18px]" />
-            </button>
           </div>
         </div>
       </aside>
