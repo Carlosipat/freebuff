@@ -2103,6 +2103,40 @@ than leaving the query blank.
 
   _isStreaming = true;
   let fullResponse = '';
+  // Real links returned with web-search responses (saved on the assistant
+  // message so the Sources list does not rely on links typed in the reply).
+  let collectedWebSources: Array<{ url: string; title?: string }> = [];
+  const addCollectedSources = (incoming: Array<{ url: string; title?: string }>) => {
+    const seen = new Set(collectedWebSources.map((s) => s.url));
+    for (const s of incoming) {
+      if (!s?.url || seen.has(s.url)) continue;
+      seen.add(s.url);
+      collectedWebSources.push(s);
+    }
+    collectedWebSources = collectedWebSources.slice(0, 10);
+  };
+  // Real links from an actual search result, fetched in parallel with the
+  // main reply whenever auto web search is on for this message. Puter's
+  // streaming reply often carries no citation fields at all, so this is the
+  // reliable source for the Sources list. When it resolves, it also updates
+  // the already-saved assistant message if the reply finished first.
+  if (callbacks.webSearchOn && !callbacks.searchResults) {
+    import('@/tools/utils/serpSearch')
+      .then(({ searchSerp }) => searchSerp(text))
+      .then((results) => {
+        if (!results || results.length === 0) return;
+        addCollectedSources(results.map((r) => ({ url: r.url, title: r.title || undefined })));
+        for (let i = originalMessages.length - 1; i >= 0; i--) {
+          if (originalMessages[i].role === 'assistant') {
+            originalMessages[i].webSearchSources = [...collectedWebSources];
+            _persistMessages(originalMessages);
+            window.dispatchEvent(new CustomEvent('retrai-web-sources-updated'));
+            break;
+          }
+        }
+      })
+      .catch(() => {});
+  }
   let lastError: any = null;
 
   // Inject output format schema prompt if an output format is specified.
@@ -2374,6 +2408,7 @@ than leaving the query blank.
               const assistantMsg = [..._currentMessages].reverse().find(m => m.role === 'assistant');
               if (assistantMsg) {
                 assistantMsg.citedBlocks = citedBlocks;
+                if (collectedWebSources.length > 0) assistantMsg.webSearchSources = [...collectedWebSources];
                 if (citationSources) {
                   assistantMsg.documentSources = citationSources;
                 }
@@ -2396,6 +2431,7 @@ than leaving the query blank.
               const assistantMsg = [..._currentMessages].reverse().find(m => m.role === 'assistant');
               if (assistantMsg) {
                 assistantMsg.citedBlocks = citedBlocks as any;
+                if (collectedWebSources.length > 0) assistantMsg.webSearchSources = [...collectedWebSources];
               }
               // Deliver the clean text without citation tags
               callbacks.onDone?.(cleanText || response);
@@ -2425,6 +2461,7 @@ than leaving the query blank.
           _isStreaming = false;
           _abortController = null;
         },
+        onSources: (sources) => { addCollectedSources(sources); if (sources && sources.length > 0) window.dispatchEvent(new CustomEvent('retrai-web-sources-updated')); },
         reasoningEffort: resolvedEffort,
         webSearch: callbacks.webSearchOn,
         latestNews: callbacks.latestNews ?? callbacks.webSearchOn,
@@ -2574,6 +2611,7 @@ than leaving the query blank.
           // Deliver the original stripped response
           callbacks.onDone?.(toolResponse || '');
         },
+        onSources: (sources) => { addCollectedSources(sources); if (sources && sources.length > 0) window.dispatchEvent(new CustomEvent('retrai-web-sources-updated')); },
         reasoningEffort: resolvedEffort,
         maxRetries: 1,
         timeoutMs: 60000,
@@ -2602,6 +2640,7 @@ than leaving the query blank.
       content: response,
       id: generateId(),
       createdAt: Date.now(),
+      ...(collectedWebSources.length > 0 ? { webSearchSources: [...collectedWebSources] } : {}),
     };
     originalMessages.push(assistantMsg);
     _persistMessages(originalMessages);
@@ -2620,6 +2659,7 @@ than leaving the query blank.
       const msg = originalMessages[i];
       if (msg.role === 'assistant') {
         msg.content = response;
+        if (collectedWebSources.length > 0) msg.webSearchSources = [...collectedWebSources];
         _persistMessages(originalMessages);
         return;
       }

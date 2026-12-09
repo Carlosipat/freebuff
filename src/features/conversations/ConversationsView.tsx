@@ -278,6 +278,61 @@ export function ConversationsView() {
     }
   }
 
+  async function exportAsDocx(sid: string) {
+    try {
+      const msgs = await chatService.loadSession(sid);
+      const chat = chats.find(c => c.id === sid);
+      const docx = await import('docx');
+      const children: any[] = [];
+      children.push(new docx.Paragraph({ text: chat?.title || 'Conversation', heading: 'Title', alignment: docx.AlignmentType.CENTER }));
+      for (const msg of msgs) {
+        const role = msg.role === 'user' ? 'You' : 'Retrai AI';
+        children.push(new docx.Paragraph({ text: `${role} — ${new Date(msg.createdAt).toLocaleString()}`, heading: 'Heading2' }));
+        children.push(new docx.Paragraph({ text: msg.content }));
+      }
+      if (msgs.length === 0) children.push(new docx.Paragraph({ text: '(No messages in this conversation)' }));
+      const doc = new docx.Document({ sections: [{ children }] });
+      const blob = await docx.Packer.toBlob(doc);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(chat?.title || 'conversation').replace(/[^a-zA-Z0-9_-]/g, '_')}.docx`;
+      a.click();
+      URL.revokeObjectURL(url);
+      actions.showToast('Exported as DOCX', 'success');
+    } catch (e) {
+      actions.showToast('Failed to export', 'error');
+    }
+  }
+
+  async function exportAsPdf(sid: string) {
+    try {
+      const msgs = await chatService.loadSession(sid);
+      const chat = chats.find(c => c.id === sid);
+      const { jsPDF } = await import('jspdf');
+      const pdf = new jsPDF();
+      let y = 10;
+      pdf.setFontSize(16);
+      pdf.text(chat?.title || 'Conversation', 10, y);
+      y += 10;
+      pdf.setFontSize(11);
+      for (const msg of msgs) {
+        const role = msg.role === 'user' ? 'You' : 'Retrai AI';
+        pdf.text(`${role} — ${new Date(msg.createdAt).toLocaleString()}`, 10, y);
+        y += 6;
+        const lines = pdf.splitTextToSize(msg.content, 190);
+        pdf.text(lines, 10, y);
+        y += lines.length * 5 + 4;
+        if (y > 280) { pdf.addPage(); y = 10; }
+      }
+      if (msgs.length === 0) pdf.text('(No messages in this conversation)', 10, y);
+      pdf.save(`${(chat?.title || 'conversation').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`);
+      actions.showToast('Exported as PDF', 'success');
+    } catch (e) {
+      actions.showToast('Failed to export', 'error');
+    }
+  }
+
   /** Build Markdown content for a single conversation (reused by combined export and ZIP) */
   async function buildConversationMarkdown(sid: string): Promise<{ title: string; md: string }> {
     const msgs = await chatService.loadSession(sid);
@@ -545,6 +600,18 @@ export function ConversationsView() {
                           <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
                         </svg>
                         Export Markdown
+                      </button>
+                      <button
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[6px] text-[12px] text-text2 hover:bg-bg-3 hover:text-text transition-colors"
+                        onClick={(e) => { e.stopPropagation(); exportAsDocx(chat.id); }}
+                      >
+                        Export DOCX
+                      </button>
+                      <button
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-[6px] text-[12px] text-text2 hover:bg-bg-3 hover:text-text transition-colors"
+                        onClick={(e) => { e.stopPropagation(); exportAsPdf(chat.id); }}
+                      >
+                        Export PDF
                       </button>
                     </div>
                   </div>

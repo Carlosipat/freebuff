@@ -3,6 +3,8 @@ import { copyToClipboard, formatDateTime, formatFileSize } from '@/utils/helpers
 import { useApp } from '@/context/AppContext';
 import { ImageLightbox } from '@/components/chat/ImageLightbox';
 import { PuterImage, extractPuterPath } from '@/components/chat/PuterImage';
+import { FloatingMenu, FloatingMenuItem } from '@/components/FloatingMenu';
+import { useLongPress } from '@/hooks/useLongPress';
 import type { MessageAttachment } from '@/types';
 
 interface UserBubbleProps {
@@ -20,7 +22,7 @@ interface UserBubbleProps {
  * User message bubble — right-aligned pill shape.
  * - Collapsible if longer than 2 lines
  * - Shows truncated preview with expand toggle
- * - Edit and copy actions on hover
+ * - Edit and copy actions in the long-press menu
  * - Attachments are clickable for live preview
  */
 export function UserBubble({ content, createdAt, messageId,  onEdit,
@@ -31,7 +33,8 @@ export function UserBubble({ content, createdAt, messageId,  onEdit,
   const [expanded, setExpanded] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editText, setEditText] = useState(content);
-  const [justCopied, setJustCopied] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
+  const { handlers: pressHandlers, consume: consumePress } = useLongPress((point) => setMenuPos(point));
 
   // Image lightbox state
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
@@ -49,6 +52,39 @@ export function UserBubble({ content, createdAt, messageId,  onEdit,
       setIsEditing(false);
     }
   }, [onEdit, editText]);
+
+  // Copy text, or the first image attachment when the message is image-only
+  const handleCopy = useCallback(async () => {
+    if (content.trim()) {
+      const ok = await copyToClipboard(content);
+      if (ok) {
+        actions.showToast('Copied to clipboard', 'success');
+      }
+      return;
+    }
+    if (attachments && attachments.length > 0) {
+      const firstImage = attachments.find(a =>
+        a.kind === 'image' && (a.base64 || (typeof a.content === 'string' && a.content.startsWith('data:')))
+      );
+      const imageData = firstImage?.base64 || (firstImage?.content?.startsWith('data:') ? firstImage.content : null);
+      if (imageData) {
+        try {
+          const response = await fetch(imageData);
+          const blob = await response.blob();
+          await navigator.clipboard.write([new ClipboardItem({ [blob.type]: blob })]);
+          actions.showToast(`Copied ${firstImage!.name} as image`, 'success');
+          return;
+        } catch {
+          try {
+            await navigator.clipboard.writeText(imageData);
+            actions.showToast(`Copied ${firstImage!.name} as data URL`, 'success');
+            return;
+          } catch { /* clipboard unavailable */ }
+        }
+      }
+    }
+    actions.showToast('No text or image content to copy', 'info');
+  }, [content, attachments, actions]);
 
   // ─── Attachment click handlers ───
   const handleAttachmentClick = useCallback((att: MessageAttachment) => {
@@ -253,15 +289,22 @@ export function UserBubble({ content, createdAt, messageId,  onEdit,
 
   return (
     <div className="flex justify-end px-6 py-1.5 max-md:px-3 max-sm:px-2 group">
-      <div className="relative max-w-[72%] max-sm:max-w-[88%]">
+      <div className="relative max-w-[82%] max-sm:max-w-[90%]">
         {/* Message bubble — pill shape */}
         <div
-          className="px-4 py-2.5 text-[14px] leading-relaxed whitespace-pre-wrap"
+          className="px-4 py-3 text-[16px] leading-[1.5] whitespace-pre-wrap"
           style={{
-            backgroundColor: 'var(--bg3)',
-            color: 'var(--text)',
-            borderRadius: '18px 18px 4px 18px',
+            backgroundColor: 'var(--user-bubble)',
+            color: 'var(--user-bubble-text)',
+            borderRadius: '22px',
+            WebkitTouchCallout: 'none',
           }}
+          {...pressHandlers}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenuPos({ x: e.clientX, y: e.clientY });
+          }}
+          onClick={() => { consumePress(); }}
         >
           {renderAttachments()}
           {displayContent}
@@ -289,102 +332,6 @@ export function UserBubble({ content, createdAt, messageId,  onEdit,
           </button>
         )}
 
-        {/* Hover actions row */}
-        <div
-          className="absolute -bottom-5 left-0 right-0 flex gap-1 justify-end opacity-0 group-hover:opacity-100 transition-opacity"
-        >
-          {/* Retry button */}
-          {onRetry && (
-            <button
-              onClick={onRetry}
-              className="px-1.5 py-0.5 rounded-[4px] text-[10px] transition-colors hover:text-[var(--accent)]"
-              style={{ color: 'var(--text3)' }}
-              title="Retry — re-send this message, removes the previous AI response"
-            >
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
-              </svg>
-            </button>
-          )}
-          {/* Edit button */}
-          {onEdit && (
-            <button
-              onClick={() => { setEditText(content); setIsEditing(true); }}
-              className="px-1.5 py-0.5 rounded-[4px] text-[10px] transition-colors"
-              style={{ color: 'var(--text3)' }}
-              title="Edit"
-            >
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z" />
-              </svg>
-            </button>
-          )}
-
-          {/* Copy button — copies text content, and if no text but image attachments exist, copies the image base64 */}
-          <button
-            onClick={async () => {
-              // If there's text content, copy it (existing behavior)
-              if (content.trim()) {
-                const ok = await copyToClipboard(content);
-                if (ok) {
-                  setJustCopied(true);
-                  setTimeout(() => setJustCopied(false), 2000);
-                  actions.showToast('Copied to clipboard', 'success');
-                }
-                return;
-              }
-              // No text content — try copying the first image attachment as an actual image blob
-              if (attachments && attachments.length > 0) {
-                const firstImage = attachments.find(a =>
-                  a.kind === 'image' && (a.base64 || (typeof a.content === 'string' && a.content.startsWith('data:')))
-                );
-                const imageData = firstImage?.base64 || (firstImage?.content?.startsWith('data:') ? firstImage.content : null);
-                if (imageData) {
-                  try {
-                    // Convert base64 data URL to blob and write as actual image to clipboard
-                    const response = await fetch(imageData);
-                    const blob = await response.blob();
-                    await navigator.clipboard.write([
-                      new ClipboardItem({ [blob.type]: blob }),
-                    ]);
-                    setJustCopied(true);
-                    setTimeout(() => setJustCopied(false), 2000);
-                    actions.showToast(`Copied ${firstImage!.name} as image`, 'success');
-                    return;
-                  } catch {
-                    // Fall back to copying image data as text if blob copy fails
-                    try {
-                      await navigator.clipboard.writeText(imageData);
-                      setJustCopied(true);
-                      setTimeout(() => setJustCopied(false), 2000);
-                      actions.showToast(`Copied ${firstImage!.name} as data URL`, 'success');
-                      return;
-                    } catch { /* clipboard unavailable */ }
-                  }
-                }
-              }
-              // Fallback: show a helpful message
-              actions.showToast('No text or image content to copy', 'info');
-            }}
-            className="px-1.5 py-0.5 rounded-[4px] text-[10px] transition-colors"
-            style={{ color: justCopied ? 'var(--accent)' : 'var(--text3)' }}
-            title="Copy"
-          >
-            {justCopied ? (
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path d="m4.5 12.75 6 6 9-13.5" />
-              </svg>
-            ) : (
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path d="M8 16H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2m-6 12h8a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2z" />
-              </svg>
-            )}
-          </button>
-
-          <span className="text-[9px] px-1 py-0.5" style={{ color: 'var(--text3)' }}>
-            {formatDateTime(createdAt)}
-          </span>
-        </div>
       </div>
 
       {/* Image lightbox */}
@@ -394,6 +341,46 @@ export function UserBubble({ content, createdAt, messageId,  onEdit,
           alt={lightboxAlt}
           onClose={() => setLightboxSrc(null)}
         />
+      )}
+
+      {/* Long-press / right-click menu for this message */}
+      {menuPos && (
+        <FloatingMenu x={menuPos.x} y={menuPos.y} onClose={() => setMenuPos(null)}>
+          <div className="px-3 pt-1.5 pb-2 text-[13px] text-text3">{formatDateTime(createdAt)}</div>
+          <div className="mx-2 mb-1 h-px bg-border" />
+          <FloatingMenuItem
+            label="Copy message"
+            onClick={() => { setMenuPos(null); void handleCopy(); }}
+            icon={
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                <rect x="9" y="9" width="12" height="12" rx="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" strokeLinecap="round" />
+              </svg>
+            }
+          />
+          {onRetry && (
+            <FloatingMenuItem
+              label="Retry"
+              onClick={() => { setMenuPos(null); onRetry(); }}
+              icon={
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                  <path d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              }
+            />
+          )}
+          {onEdit && (
+            <FloatingMenuItem
+              label="Edit"
+              onClick={() => { setMenuPos(null); setEditText(content); setIsEditing(true); }}
+              icon={
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
+                  <path d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Z" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              }
+            />
+          )}
+        </FloatingMenu>
       )}
     </div>
   );

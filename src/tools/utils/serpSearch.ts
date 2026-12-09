@@ -87,7 +87,7 @@ Return at most 10 results. If no results, return an empty array [].`;
       model: 'gpt-4o-mini',
       max_tokens: 4096,
       temperature: 0.1,
-      web_search: true,
+      tools: [{ type: 'web_search' }],
       billed_to: 'user',
     });
 

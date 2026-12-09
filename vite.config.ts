@@ -110,6 +110,10 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
+    // Freebuff preview hostnames change per session, so allow the platform
+    // domains instead of a single temporary hostname. Add extras with
+    // __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS when needed.
+    allowedHosts: ['.freebuff.site', '.agent37.app'],
   },
   resolve: {
     alias: {

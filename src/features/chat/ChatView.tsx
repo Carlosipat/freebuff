@@ -29,8 +29,7 @@ import { detectCredentials, resetCredentialNotifications } from '@/utils/credent
 import { extractCodeBlocks } from '@/services/artifactService';
 import { guessFilenameFromCode } from '@/utils/helpers';
 import { saveHackEntry, loadHackHistory, clearHackHistory } from '@/services/hackHistoryService';
-import { HackProxyBar } from '@/components/chat/HackProxyBar';
-import { PuterResourceBar } from '@/components/chat/PuterResourceBar';
+
 import { setHackingMode } from '@/services/hackProxyService';
 import { registerHackingSession } from '@/services/chatService';
 import { SkillBadgeGroup } from './SkillBadge';
@@ -401,6 +400,7 @@ export function ChatView() {
   const [input, setInput] = useState('');
   const [streamingContent, setStreamingContent] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
+  const [webSearching, setWebSearching] = useState(false);
   const [showModelDropdown, setShowModelDropdown] = useState(false);
   const [selectedModel, setSelectedModel] = useState(state.settings.defaultModel || 'deepseek/deepseek-v4-flash');
   const [useTools, setUseTools] = useState(true);
@@ -1091,6 +1091,7 @@ export function ChatView() {
       }
       setSessionId(sid);
       chatService.setCurrentSessionId(sid);
+      setInput('');
       setChatLoading(true);
       const msgs = await chatService.loadSession(sid);
       setMessages(msgs);
@@ -1103,6 +1104,7 @@ export function ChatView() {
       const sid = e.detail.sessionId;
       setSessionId(sid);
       chatService.setCurrentSessionId(sid);
+      setInput('');
       setShowWelcome(true);
       setMessages([]);
       setStreamingContent('');
@@ -1180,6 +1182,15 @@ export function ChatView() {
   const refreshMessages = useCallback(() => {
     setMessages([...chatService.getCurrentMessages()]);
   }, []);
+
+  useEffect(() => {
+    const handler = () => {
+      setWebSearching(false);
+      refreshMessages();
+    };
+    window.addEventListener('retrai-web-sources-updated', handler);
+    return () => window.removeEventListener('retrai-web-sources-updated', handler);
+  }, [refreshMessages]);
 
   const handleFilesSelected = useCallback((files: FileList) => {
     processAttachments(files);
@@ -1486,7 +1497,7 @@ export function ChatView() {
       : enabledTools;
 
     // Build system prompts — unified jailbreak applies in uncensored mode only
-    let modeSystemPrompt = state.settings.instructions || '';
+    let modeSystemPrompt = (state.settings.customPersona ? 'Persona: ' + state.settings.customPersona + '\n\n' : '') + (state.settings.instructions || '');
     if (effHackingMode) {
       modeSystemPrompt += '\n\n' + getUnifiedRetraiPrompt();
     }
@@ -1520,6 +1531,7 @@ export function ChatView() {
       !effHackingMode &&
       state.settings.webSearch !== false &&
       (routeResult?.intent === 'web_search' || routeResult?.intent === 'research');
+    setWebSearching(needsWebSearch);
 
     // Compress long text for AI readability
     const compressed = compressLongText(finalText);
@@ -1562,6 +1574,7 @@ export function ChatView() {
         
         streamingContentRef.current = toolStripped;
         setStreamingContent(toolStripped);
+        // Keep "Searching the web…" visible until search results arrive
         // Detect credentials in streaming response and show toast
         const credentials = detectCredentials(full);
         for (const cred of credentials) {
@@ -1614,6 +1627,7 @@ export function ChatView() {
 
         streamingContentRef.current = '';
         setStreamingContent('');
+        setWebSearching(false);
         routeResultRef.current = null;
         setIsStreaming(false);
 
@@ -1700,6 +1714,7 @@ export function ChatView() {
         streamingContentRef.current = '';
         setIsStreaming(false);
         setStreamingContent('');
+        setWebSearching(false);
         setActiveSkills([]);
         refreshMessages();
         const msg = err?.message || '';
@@ -1829,7 +1844,7 @@ export function ChatView() {
     let retryMatchedSkills: Skill[] = [];
     setActiveSkills(retryMatchedSkills);
 
-    let retryModeSystemPrompt = state.settings.instructions || '';
+    let retryModeSystemPrompt = (state.settings.customPersona ? 'Persona: ' + state.settings.customPersona + '\n\n' : '') + (state.settings.instructions || '');
     if (hackingMode) {
       retryModeSystemPrompt += '\n\n' + getUnifiedRetraiPrompt();
     }
@@ -1862,6 +1877,7 @@ export function ChatView() {
       !hackingMode &&
       state.settings.webSearch !== false &&
       (routeResultRef.current?.intent === 'web_search' || routeResultRef.current?.intent === 'research');
+    setWebSearching(retryNeedsWebSearch);
 
     await chatService.retryLastMessage({
       model: retryModelId,
@@ -1881,6 +1897,7 @@ export function ChatView() {
         stripped = stripJsonToolCalls(stripped);
         streamingContentRef.current = stripped;
         setStreamingContent(stripped);
+        // Keep "Searching the web…" visible until search results arrive
         // Detect credentials in streaming response and show toast
         const credentials = detectCredentials(full);
         for (const cred of credentials) {
@@ -1898,6 +1915,7 @@ export function ChatView() {
       },
       onDone: async (response) => {
         setStreamingContent('');
+        setWebSearching(false);
         setIsStreaming(false);
         refreshMessages();
         notifyCompletion('Response ready');
@@ -1927,6 +1945,7 @@ export function ChatView() {
         streamingContentRef.current = '';
         setIsStreaming(false);
         setStreamingContent('');
+        setWebSearching(false);
         const msg = err?.message || '';
         const isUnavailable = msg.includes('model') || msg.includes('Model') || msg.includes('unavail') || msg.includes('not found') || msg.includes('offline') || msg.includes('rate limit') || msg.includes('timeout');
         actions.showToast(
@@ -2063,7 +2082,7 @@ export function ChatView() {
       {showWelcome && !hasMessages ? (
         <WelcomeScreen onPromptClick={handlePromptClick} />
       ) : (
-        <div id="messages" ref={messagesRef} className="flex-1 overflow-y-auto py-6 flex flex-col relative">
+        <div id="messages" ref={messagesRef} className="flex-1 overflow-y-auto mt-2 mx-2 sm:mx-3 rounded-[20px] border border-border bg-bg-2/40 py-5 flex flex-col relative">
           <div className="max-w-[800px] w-full mx-auto flex flex-col flex-1">
           {messages.map((msg, i) => {
             const isLast = i === messages.length - 1;
@@ -2100,6 +2119,7 @@ export function ChatView() {
                 }}
                 isStreaming
                 streamingContent={streamingContent}
+                webSearching={webSearching}
       />
         </>
       )}
@@ -2158,7 +2178,6 @@ export function ChatView() {
       )}
 
       {/* Puter Resource Bar */}
-      <PuterResourceBar />
 
       {/* Input Area */}
       <InputBar
@@ -2189,11 +2208,6 @@ export function ChatView() {
         onSelectModel={(modelId) => { setSelectedModel(modelId); setShowModelDropdown(false); }}
         modelSelectorGroups={hackingMode ? getUncensoredModelSelectorGroups() : getModelSelectorGroups()}
         incognitoOn={incognitoOn}
-        proxyBar={
-          <HackProxyBar
-            hackingMode={hackingMode}
-          />
-        }
         hackingMode={hackingMode}
         onToggleHacking={() => {
           const next = !hackingMode;
