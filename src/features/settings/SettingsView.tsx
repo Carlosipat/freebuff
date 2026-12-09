@@ -11,7 +11,7 @@ import type { MemoryNote } from '@/services/memoryService';
 import type { McpServerStatus, McpServerConfig } from '@/services/mcp';
 import { PuterResources } from './PuterResources';
 import { getAllServers, addServer, removeServer, reconnectServer, disconnectServer, onMcpChange, getMcpToolCount } from '@/services/mcpService';
-import { loadHackingSessions, deleteHackingSession, clearAllHackingSessions, loadHackingSessionMessages, type SavedHackSession } from '@/services/hackSessionService';
+
 import * as chatService from '@/services/chatService';
 import { getModel, MODEL_REGISTRY } from '@/lib/model.registry';
 
@@ -194,8 +194,6 @@ export function SettingsView() {
   const [connectingId, setConnectingId] = useState<string | null>(null);
   const [confirmingClearAll, setConfirmingClearAll] = useState(false);
   const [confirmingClearChat, setConfirmingClearChat] = useState(false);
-  const [showIncognitoSessions, setShowIncognitoSessions] = useState(false);
-  const [incognitoSessions, setIncognitoSessions] = useState<SavedHackSession[]>([]);
   const [settingsSearch, setSettingsSearch] = useState('');
   const [countdown, setCountdown] = useState<{ action: 'chat' | 'all'; seconds: number } | null>(null);
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -252,7 +250,6 @@ export function SettingsView() {
     setCustomPersona(settings.customPersona || '');
     setTheme(settings.theme);
     refreshMcpServers();
-    loadHackingSessions().then(setIncognitoSessions).catch(() => {});
   }, [user, settings.displayName, settings.nickname, settings.instructions, settings.theme, settings.birthdate, settings.interests, settings.avatarUrl, settings.bio, profilePicUrl]);
 
   // Subscribe to MCP state changes
