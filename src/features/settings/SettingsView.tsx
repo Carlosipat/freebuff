@@ -669,28 +669,8 @@ export function SettingsView() {
 
         {openSection === null ? (
           <div className="max-w-[640px] mx-auto w-full">
-            {/* Signed-in account summary */}
-            <div className="rounded-[16px] bg-bg-2 border border-border px-4 min-h-[60px] flex items-center justify-between gap-3 mb-4">
-              <span className="text-[16px] font-semibold text-text truncate">{getEmail() || 'Not signed in'}</span>
-              <span className="flex-shrink-0 px-3 py-1 rounded-full bg-text text-bg text-[12px] font-semibold">Free</span>
-            </div>
-
-            {/* Upgrade card */}
-            <div className="rounded-[16px] bg-bg-2 border border-border px-5 py-5 mb-6">
-              <div className="text-[18px] font-semibold text-text">Want more Retrai?</div>
-              <p className="text-[14px] text-text2 mt-1.5 leading-snug max-w-[280px]">
-                Upgrade for more usage and capabilities.
-              </p>
-              <button
-                onClick={() => openSettingsSection('billing')}
-                className="mt-4 h-9 px-5 rounded-full bg-text text-bg text-[14px] font-semibold hover:opacity-90 transition-opacity active:scale-[0.98]"
-              >
-                Upgrade
-              </button>
-            </div>
-
             {/* Search bar */}
-            <div className="relative mt-6">
+            <div className="relative mb-4">
           <div className="absolute left-3 top-1/2 -translate-y-1/2 text-text3 pointer-events-none">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
@@ -715,6 +695,26 @@ export function SettingsView() {
             </button>
           )}
         </div>
+
+            {/* Signed-in account summary */}
+            <div className="rounded-[16px] bg-bg-2 border border-border px-4 min-h-[60px] flex items-center justify-between gap-3 mb-4">
+              <span className="text-[16px] font-semibold text-text truncate">{getEmail() || 'Not signed in'}</span>
+              <span className="flex-shrink-0 px-3 py-1 rounded-full bg-text text-bg text-[12px] font-semibold">Free</span>
+            </div>
+
+            {/* Upgrade card */}
+            <div className="rounded-[16px] bg-bg-2 border border-border px-5 py-5 mb-6">
+              <div className="text-[18px] font-semibold text-text">Want more Retrai?</div>
+              <p className="text-[14px] text-text2 mt-1.5 leading-snug max-w-[280px]">
+                Upgrade for more usage and capabilities.
+              </p>
+              <button
+                onClick={() => openSettingsSection('billing')}
+                className="mt-4 h-9 px-5 rounded-full bg-text text-bg text-[14px] font-semibold hover:opacity-90 transition-opacity active:scale-[0.98]"
+              >
+                Upgrade
+              </button>
+            </div>
 
         {/* No results state */}
         {isSearchActive && !Object.values(sectionMatches).some(v => v) && (
