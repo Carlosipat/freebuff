@@ -4,6 +4,12 @@ import { copyToClipboard, guessFilenameFromCode } from '@/utils/helpers'
 import { generatePreview, loadingSpinnerHTML, errorHTML, getCachedPreview, cachePreview, clearPreviewCache, highlightCodeForTab } from '@/services/previewEngine'
 import { ArtifactTerminal } from './ArtifactTerminal'
 
+function injectErrorCapture(html: string): string {
+  const script = '<script>window.onerror=function(m){parent.postMessage({type:"preview-error",message:String(m)},"*");};window.addEventListener("error",function(e){parent.postMessage({type:"preview-error",message:String(e&&e.message?e.message:e)},"*");});</script>';
+  if (html.includes('</body>')) return html.replace('</body>', script + '</body>');
+  return html + script;
+}
+
 interface ArtifactPanelProps {
   artifact: Artifact
   onClose: () => void
@@ -28,6 +34,8 @@ export function ArtifactPanel({ artifact, onClose, onDelete, onSave }: ArtifactP
   const [menuOpen, setMenuOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(artifact.code)
+  const [runtimeError, setRuntimeError] = useState<string | null>(null)
+  const [editPrompt, setEditPrompt] = useState('')
   const previewTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const deviceWidths: Record<string, string> = {
@@ -89,6 +97,20 @@ export function ArtifactPanel({ artifact, onClose, onDelete, onSave }: ArtifactP
       setTab('code')
     }
   }, [isPreviewable, tab])
+
+  // Listen for runtime errors posted from the preview iframe
+  useEffect(() => {
+    const handler = (e: MessageEvent) => {
+      if (e.data && e.data.type === 'preview-error') {
+        setRuntimeError(String(e.data.message || 'Runtime error'));
+      }
+    };
+    window.addEventListener('message', handler);
+    return () => window.removeEventListener('message', handler);
+  }, [])
+
+  // Clear error when code changes
+  useEffect(() => { setRuntimeError(null); }, [artifact.code])
 
   useEffect(() => {
     setEditing(false)
@@ -343,6 +365,24 @@ export function ArtifactPanel({ artifact, onClose, onDelete, onSave }: ArtifactP
         )}
       </div>
 
+      {/* Edit with AI */}
+      <div className="flex items-center gap-2 px-2 py-1.5 border-b border-border flex-shrink-0">
+        <input
+          value={editPrompt}
+          onChange={(e) => setEditPrompt(e.target.value)}
+          placeholder="Edit with AI…"
+          className="flex-1 px-3 py-1.5 rounded-full bg-bg-3 text-text text-[12px] outline-none border border-border focus:border-accent/50"
+        />
+        <button
+          onClick={() => {
+            if (!editPrompt.trim()) return;
+            window.dispatchEvent(new CustomEvent('retrai-edit-artifact-with-ai', { detail: { prompt: editPrompt, code: artifact.code, language: artifact.language } }));
+            setEditPrompt('');
+          }}
+          className="px-3 py-1.5 rounded-full text-[12px] text-accent hover:bg-accent/10"
+        >Send</button>
+      </div>
+
       {/* Content */}
       <div className="flex-1 overflow-hidden flex flex-col">
         {tab === 'preview' && isPreviewable ? (
@@ -375,10 +415,16 @@ export function ArtifactPanel({ artifact, onClose, onDelete, onSave }: ArtifactP
                 )}
                 <iframe
                   className={`w-full h-full border-none ${previewLoading ? 'invisible' : ''}`}
-                  srcDoc={previewSrcDoc || loadingSpinnerHTML()}
+                  srcDoc={injectErrorCapture(previewSrcDoc || loadingSpinnerHTML())}
                   title="Artifact Preview"
-                  sandbox="allow-scripts"
+                  sandbox="allow-scripts allow-forms allow-modals"
                 />
+                {runtimeError && (
+                  <div className="absolute bottom-2 left-2 right-2 bg-[rgba(239,68,68,0.12)] border border-[rgba(239,68,68,0.3)] rounded-[8px] px-3 py-2 text-[11px] text-[#f87171] flex items-center justify-between gap-2 z-10">
+                    <span className="truncate">{runtimeError}</span>
+                    <button className="text-[11px] font-medium underline" onClick={() => window.dispatchEvent(new CustomEvent('retrai-fix-with-ai', { detail: { error: runtimeError, code: artifact.code } }))}>Fix with AI</button>
+                  </div>
+                )}
                 {previewError && !previewLoading && (
                   <div className="absolute bottom-3 left-3 right-3 bg-[rgba(239,68,68,0.1)] border border-[rgba(239,68,68,0.2)] rounded-[8px] p-2.5 text-[11px] text-[#f87171] z-10">
                     {previewError}
