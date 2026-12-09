@@ -105,6 +105,8 @@ export interface Message {
 
   /** Document sources that were provided for citation context */
   documentSources?: Array<{ id: string; title: string; text: string; label: string }>;
+  /** Real links from web search results, shown as Sources under the reply */
+  webSearchSources?: Array<{ url: string; title?: string }>;
 }
 
 export interface ChatAttachment {
@@ -432,11 +434,22 @@ export interface ChatResponseMessage {
   content: string;
   /** Optional array of tool calls if the model wants to use tools */
   tool_calls?: ChatToolCall[];
+  /** Optional citation links from web search (OpenAI url_citation shape) */
+  annotations?: Array<{
+    type?: string;
+    url_citation?: { url?: string; title?: string };
+    url?: string;
+    title?: string;
+  }>;
 }
 
 /** The response object returned by puter.ai.chat() */
 export interface ChatResponse {
   message: ChatResponseMessage;
+  /** Optional citation links returned with web search, outside message content */
+  annotations?: ChatResponseMessage['annotations'];
+  /** Optional source links returned with web search, outside message content */
+  sources?: Array<{ url?: string; title?: string }>;
 }
 
 /** A chunk of streaming chat response data from puter.ai.chat(stream: true) */

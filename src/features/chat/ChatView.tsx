@@ -401,6 +401,7 @@ export function ChatView() {
   const [input, setInput] = useState('');
   const [streamingContent, setStreamingContent] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
+  const [webSearching, setWebSearching] = useState(false);
   const [showModelDropdown, setShowModelDropdown] = useState(false);
   const [selectedModel, setSelectedModel] = useState(state.settings.defaultModel || 'deepseek/deepseek-v4-flash');
   const [useTools, setUseTools] = useState(true);
@@ -1520,6 +1521,7 @@ export function ChatView() {
       !effHackingMode &&
       state.settings.webSearch !== false &&
       (routeResult?.intent === 'web_search' || routeResult?.intent === 'research');
+    setWebSearching(needsWebSearch);
 
     // Compress long text for AI readability
     const compressed = compressLongText(finalText);
@@ -1562,6 +1564,7 @@ export function ChatView() {
         
         streamingContentRef.current = toolStripped;
         setStreamingContent(toolStripped);
+        setWebSearching(false);
         // Detect credentials in streaming response and show toast
         const credentials = detectCredentials(full);
         for (const cred of credentials) {
@@ -1614,6 +1617,7 @@ export function ChatView() {
 
         streamingContentRef.current = '';
         setStreamingContent('');
+        setWebSearching(false);
         routeResultRef.current = null;
         setIsStreaming(false);
 
@@ -1700,6 +1704,7 @@ export function ChatView() {
         streamingContentRef.current = '';
         setIsStreaming(false);
         setStreamingContent('');
+        setWebSearching(false);
         setActiveSkills([]);
         refreshMessages();
         const msg = err?.message || '';
@@ -1862,6 +1867,7 @@ export function ChatView() {
       !hackingMode &&
       state.settings.webSearch !== false &&
       (routeResultRef.current?.intent === 'web_search' || routeResultRef.current?.intent === 'research');
+    setWebSearching(retryNeedsWebSearch);
 
     await chatService.retryLastMessage({
       model: retryModelId,
@@ -1881,6 +1887,7 @@ export function ChatView() {
         stripped = stripJsonToolCalls(stripped);
         streamingContentRef.current = stripped;
         setStreamingContent(stripped);
+        setWebSearching(false);
         // Detect credentials in streaming response and show toast
         const credentials = detectCredentials(full);
         for (const cred of credentials) {
@@ -1898,6 +1905,7 @@ export function ChatView() {
       },
       onDone: async (response) => {
         setStreamingContent('');
+        setWebSearching(false);
         setIsStreaming(false);
         refreshMessages();
         notifyCompletion('Response ready');
@@ -1927,6 +1935,7 @@ export function ChatView() {
         streamingContentRef.current = '';
         setIsStreaming(false);
         setStreamingContent('');
+        setWebSearching(false);
         const msg = err?.message || '';
         const isUnavailable = msg.includes('model') || msg.includes('Model') || msg.includes('unavail') || msg.includes('not found') || msg.includes('offline') || msg.includes('rate limit') || msg.includes('timeout');
         actions.showToast(
@@ -2100,6 +2109,7 @@ export function ChatView() {
                 }}
                 isStreaming
                 streamingContent={streamingContent}
+                webSearching={webSearching}
       />
         </>
       )}

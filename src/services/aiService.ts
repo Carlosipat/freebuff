@@ -25,6 +25,8 @@ export interface AIChatOptions {
   maxRetries?: number;
   /** Timeout per request in ms (default: 60000) */
   timeoutMs?: number;
+  /** Called with URL citations found in the response, before the chat completes */
+  onSources?: (sources: Array<{ url: string; title?: string }>) => void;
   /** Enable Puter web search for up-to-date results.
    * Passed as `web_search: true` at the top level — NOT in the tools array,
    * since Puter's API uses OpenAI-style function calling and does not
@@ -317,6 +319,58 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Keys whose values may hold real web-search source links */
+const SOURCE_LINK_KEYS = new Set([
+  'annotations', 'sources', 'citations', 'url_citation',
+  'search_results', 'searchResults', 'results', 'links', 'references', 'web_search',
+]);
+
+/**
+ * Pull real source links out of a Puter response chunk.
+ * Web search citations can arrive in several shapes (top-level `sources`,
+ * `annotations` with `url_citation`, nested inside `message`, etc.), so this
+ * walks the object and collects any url found under a source-like key,
+ * or on an object that also carries a title / url_citation type.
+ * Returns de-duplicated links in first-seen order.
+ */
+export function extractSourceLinks(source: unknown): Array<{ url: string; title?: string }> {
+  const found: Array<{ url: string; title?: string }> = [];
+  const seen = new Set<string>();
+  const add = (url: unknown, title: unknown) => {
+    if (typeof url !== 'string' || !url.trim()) return;
+    const cleanUrl = url.trim();
+    if (seen.has(cleanUrl)) return;
+    seen.add(cleanUrl);
+    found.push({
+      url: cleanUrl,
+      title: typeof title === 'string' && title.trim() ? title.trim() : undefined,
+    });
+  };
+  const visit = (value: unknown, keyHint: string, depth: number) => {
+    if (value == null || depth > 6) return;
+    if (Array.isArray(value)) {
+      for (const item of value) visit(item, keyHint, depth + 1);
+      return;
+    }
+    if (typeof value !== 'object') return;
+    const rec = value as Record<string, unknown>;
+    const citation = rec.url_citation as Record<string, unknown> | undefined;
+    if (citation && typeof citation === 'object') {
+      add(citation.url, citation.title);
+    }
+    const title = typeof rec.title === 'string' ? rec.title : undefined;
+    if (SOURCE_LINK_KEYS.has(keyHint) || title || rec.type === 'url_citation') {
+      add(rec.url, title);
+    }
+    for (const [key, child] of Object.entries(rec)) {
+      if (key === 'url_citation') continue;
+      visit(child, key, depth + 1);
+    }
+  };
+  visit(source, '', 0);
+  return found;
+}
+
 /**
  * Send a chat message with streaming response.
  * Falls back to non-streaming if streaming fails.
@@ -540,6 +594,9 @@ async function chatStreamSingleAttempt(
               fullResponse += text;
               onChunk(text, fullResponse);
             }
+            // Real web-search source links may ride along on the chunk
+            const chunkSources = extractSourceLinks(p);
+            if (chunkSources.length > 0) options.onSources?.(chunkSources);
           }
         }
       } else if (resp.text !== undefined) {
@@ -552,6 +609,8 @@ async function chatStreamSingleAttempt(
         if (resp.tool_calls || resp.message?.tool_calls) {
           hadToolUse = true;
         }
+        const respSources = extractSourceLinks(resp);
+        if (respSources.length > 0) options.onSources?.(respSources);
       } else if (resp.message?.content) {
         fullResponse = resp.message.content;
         if (fullResponse) {
@@ -561,6 +620,8 @@ async function chatStreamSingleAttempt(
         if (resp.message?.tool_calls) {
           hadToolUse = true;
         }
+        const respSources = extractSourceLinks(resp);
+        if (respSources.length > 0) options.onSources?.(respSources);
       } else {
         // Try to stringify it
         fullResponse = JSON.stringify(resp);
@@ -927,6 +988,10 @@ export async function chatNonStreaming(
     } else {
       content = String(result || '');
     }
+
+    // Real web-search source links may be attached outside the text content
+    const resultSources = extractSourceLinks(result);
+    if (resultSources.length > 0) options.onSources?.(resultSources);
 
     // Analyze the response and report stop reason (includes reasoning info)
     const analysis = analyzeNonStreamingResponse(result, content, requestedMaxTokens, options.reasoningEffort);

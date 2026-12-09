@@ -148,6 +148,7 @@ interface MessageBubbleProps {
   message: Message
   isStreaming?: boolean
   streamingContent?: string
+  webSearching?: boolean
   showRetry?: boolean
   onRetry?: () => void
   /** Retry this user message — re-sends it as new at bottom, removes old paired AI response */
@@ -161,6 +162,7 @@ export function MessageBubble({
   message,
   isStreaming,
   streamingContent,
+  webSearching,
   showRetry,
   onRetry,
   onEdit,
@@ -172,9 +174,13 @@ export function MessageBubble({
   const isUser = message.role === 'user'
   const content = isStreaming && streamingContent !== undefined ? streamingContent : message.content
 
-  // Extract source links from the assistant response (used when web search is auto-enabled)
-  const sourceLinks = useMemo(() => {
+  // Sources: prefer the real links returned with the web search result
+  // (saved on the message). Fall back to links in the reply text only for
+  // older messages that have no saved sources.
+  const sourceLinks = useMemo<Array<{ url: string; title?: string }>>(() => {
     if (isUser) return []
+    const saved = message.webSearchSources?.filter((s) => s?.url) ?? []
+    if (saved.length > 0) return saved.slice(0, 10)
     const stripped = content.replace(/```[\s\S]*?```/g, '')
     const urls = new Set<string>()
     const regex = /https?:\/\/[^\s<>)"']+/g
@@ -183,8 +189,8 @@ export function MessageBubble({
       const url = m[0].replace(/[.,;:!?]+$/, '')
       urls.add(url)
     }
-    return Array.from(urls).slice(0, 10)
-  }, [content, isUser])
+    return Array.from(urls).slice(0, 10).map((url) => ({ url }))
+  }, [content, isUser, message.webSearchSources])
 
   // ─── User Message ───
   if (isUser) {
@@ -210,6 +216,12 @@ export function MessageBubble({
         {message.routedModel && (
           <div className="px-6 pt-1 pb-1 max-md:px-3 max-sm:px-2">
             <ModelBadge modelName={message.routedModel.modelName} intent={message.routedModel.intent} isStreaming />
+          </div>
+        )}
+        {webSearching && (
+          <div className="px-6 max-md:px-3 max-sm:px-2 pt-1 pb-1 flex items-center gap-2 text-[12px] text-text3">
+            <span className="w-3 h-3 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+            <span>Searching the web…</span>
           </div>
         )}
         <ResponseBlock
@@ -247,9 +259,9 @@ export function MessageBubble({
           <div className="flex-1 min-w-0 pt-2">
             <div className="text-[11px] font-medium text-text3 mb-1">Sources</div>
             <ul className="list-disc pl-4 space-y-0.5">
-              {sourceLinks.map((url) => (
-                <li key={url} className="text-[11px]">
-                  <a href={url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline break-all">{url}</a>
+              {sourceLinks.map((source) => (
+                <li key={source.url} className="text-[11px]">
+                  <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline break-all">{source.title || source.url}</a>
                 </li>
               ))}
             </ul>
