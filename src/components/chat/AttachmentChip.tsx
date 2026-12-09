@@ -12,6 +12,7 @@ import { useState, useEffect } from 'react';
 import type { Attachment, AttachmentKind } from '@/types/attachment';
 import { UploadProgressRing } from './UploadProgressRing';
 import { FilePreviewModal } from './FilePreviewModal';
+import { FilePreviewViewer, type PreviewFile } from './FilePreviewViewer';
 import { loadPdf, renderPdfPageToDataUrl } from '@/utils/pdfRender';
 import { formatFileSize } from '@/utils/helpers';
 
@@ -35,11 +36,20 @@ export function AttachmentChip({ attachment, onRemove, onRetry }: AttachmentChip
   const [caption, setCaption] = useState(attachment.caption || '');
   const [thumbnail, setThumbnail] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
   const isImage = attachment.kind === 'image';
   const isUploading = attachment.status === 'uploading';
   const isError = attachment.status === 'error';
   const isReady = attachment.status === 'ready';
   const isPending = attachment.status === 'pending';
+
+  const previewFile: PreviewFile = {
+    name: attachment.name,
+    size: attachment.size,
+    type: attachment.kind === 'image' ? 'image/png' : attachment.kind === 'pdf' ? 'application/pdf' : 'text/plain',
+    dataUrl: attachment.base64 || attachment.previewUrl,
+    file: attachment.file,
+  };
 
   const truncatedName = attachment.name.length > 20
     ? attachment.name.slice(0, 17) + '…'
@@ -64,6 +74,7 @@ export function AttachmentChip({ attachment, onRemove, onRetry }: AttachmentChip
   // ─── Image Chip (80×80 preview square + caption input) ───
   if (isImage) {
     return (
+      <>
       <div className="flex-shrink-0">
         <div
           className="relative w-[80px] h-[80px] rounded-[6px] border border-border bg-bg-3 overflow-hidden group"
@@ -105,6 +116,9 @@ export function AttachmentChip({ attachment, onRemove, onRetry }: AttachmentChip
             </div>
           )}
 
+          {/* Open preview on click */}
+          <div className="absolute inset-0" onClick={() => setViewerOpen(true)} />
+
           {/* Close (×) button — always visible on hover, always visible on error */}
           {(hovered || isError) && (
             <button
@@ -143,6 +157,8 @@ export function AttachmentChip({ attachment, onRemove, onRetry }: AttachmentChip
           />
         </div>
       </div>
+      {viewerOpen && <FilePreviewViewer file={previewFile} onClose={() => setViewerOpen(false)} />}
+      </>
     );
   }
 
@@ -233,8 +249,10 @@ export function AttachmentChip({ attachment, onRemove, onRetry }: AttachmentChip
 
   // ─── File Chip (160×52 pill) ───
   return (
+    <>
     <div
-      className={`relative w-[160px] h-[52px] rounded-xl border flex-shrink-0 group ${
+      onClick={() => setViewerOpen(true)}
+      className={`relative w-[160px] h-[52px] rounded-xl border flex-shrink-0 group cursor-pointer ${
         isError
           ? 'border-danger/40 bg-danger/5'
           : 'border-gray-700 bg-gray-900'
@@ -293,7 +311,7 @@ export function AttachmentChip({ attachment, onRemove, onRetry }: AttachmentChip
       {hovered && !isUploading && (
         <button
           className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-bg-2 border border-border flex items-center justify-center text-text3 hover:text-danger hover:border-danger/40 transition-colors shadow"
-          onClick={() => onRemove(attachment.id)}
+          onClick={(e) => { e.stopPropagation(); onRemove(attachment.id); }}
           title="Remove"
         >
           <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5}>
@@ -311,5 +329,7 @@ export function AttachmentChip({ attachment, onRemove, onRetry }: AttachmentChip
         </div>
       )}
     </div>
+    {viewerOpen && <FilePreviewViewer file={previewFile} onClose={() => setViewerOpen(false)} />}
+    </>
   );
 }
