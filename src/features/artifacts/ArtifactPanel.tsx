@@ -8,11 +8,12 @@ interface ArtifactPanelProps {
   artifact: Artifact
   onClose: () => void
   onDelete: (id: string) => void
+  onSave?: (artifact: Artifact, content: string) => void
 }
 
 const PREVIEWABLE_EXTS = new Set(['html', 'svg', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'mp3', 'wav', 'mp4', 'md', 'json', 'csv', 'mermaid', 'mmd', 'chart', 'chartjs'])
 
-export function ArtifactPanel({ artifact, onClose, onDelete }: ArtifactPanelProps) {
+export function ArtifactPanel({ artifact, onClose, onDelete, onSave }: ArtifactPanelProps) {
   const ext = artifact.filename.split('.').pop()?.toLowerCase() || ''
   const isPreviewable = PREVIEWABLE_EXTS.has(ext)
   const isHtmlType = ext === 'html' || ext === 'htm'
@@ -25,6 +26,8 @@ export function ArtifactPanel({ artifact, onClose, onDelete }: ArtifactPanelProp
   const [reloadCounter, setReloadCounter] = useState(0)
   const [deviceMode, setDeviceMode] = useState<'responsive' | 'mobile' | 'tablet'>('responsive')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(artifact.code)
   const previewTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const deviceWidths: Record<string, string> = {
@@ -86,6 +89,11 @@ export function ArtifactPanel({ artifact, onClose, onDelete }: ArtifactPanelProp
       setTab('code')
     }
   }, [isPreviewable, tab])
+
+  useEffect(() => {
+    setEditing(false)
+    setDraft(artifact.code)
+  }, [artifact.id, artifact.code])
 
   // Determine filename for the terminal tab
   const terminalFilename = guessFilenameFromCode(artifact.code, artifact.language)
@@ -306,6 +314,33 @@ export function ArtifactPanel({ artifact, onClose, onDelete }: ArtifactPanelProp
         >
           Terminal
         </button>
+        {tab === 'code' && !editing && (
+          <button
+            onClick={() => { setDraft(artifact.code); setEditing(true) }}
+            className="px-3 py-1.5 rounded-full text-[13px] font-medium text-accent hover:bg-accent/10 transition-colors"
+          >
+            Edit
+          </button>
+        )}
+        {tab === 'code' && editing && (
+          <>
+            <button
+              onClick={() => { setEditing(false); setDraft(artifact.code) }}
+              className="px-3 py-1.5 rounded-full text-[13px] font-medium text-text3 hover:text-text hover:bg-bg-3 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={() => {
+                if (onSave) onSave(artifact, draft)
+                setEditing(false)
+              }}
+              className="px-3 py-1.5 rounded-full text-[13px] font-medium text-accent hover:bg-accent/10 transition-colors"
+            >
+              Save
+            </button>
+          </>
+        )}
       </div>
 
       {/* Content */}
@@ -354,6 +389,15 @@ export function ArtifactPanel({ artifact, onClose, onDelete }: ArtifactPanelProp
           </>
         ) : tab === 'terminal' ? (
           <ArtifactTerminal code={artifact.code} language={artifact.language} filename={terminalFilename} />
+        ) : tab === 'code' && editing ? (
+          <div className="flex-1 overflow-hidden">
+            <textarea
+              className="w-full h-full p-4 font-mono text-[12px] bg-bg text-text resize-none outline-none"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              spellCheck={false}
+            />
+          </div>
         ) : tab === 'code' ? (
           <div className="flex-1 overflow-auto">
             <div className="p-0">
