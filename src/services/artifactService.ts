@@ -465,6 +465,41 @@ export async function renameArtifact(uid: string, artifactId: string, oldFilenam
   }
 }
 
+export async function updateArtifactContent(uid: string, artifactId: string, filename: string, content: string): Promise<void> {
+  const fsPath = Keys.artifactPath(artifactId, filename);
+  try {
+    await fsWriteUserFile(uid, fsPath, content);
+  } catch (err) {
+    console.error('Failed to write artifact file:', err);
+    throw err;
+  }
+
+  try {
+    const meta = await loadArtifactMeta(uid, artifactId);
+    if (meta) {
+      meta.code = content;
+      meta.updatedAt = Date.now();
+      await kvSet(Keys.artifactMeta(uid, artifactId), meta);
+    }
+  } catch (err) {
+    console.error('Failed to update artifact metadata:', err);
+  }
+
+  try {
+    const indexKey = Keys.artifactIndex(uid);
+    let index: ArtifactIndexEntry[] = (await kvGet(indexKey)) || [];
+    if (Array.isArray(index)) {
+      const entry = index.find((a) => a.id === artifactId);
+      if (entry) {
+        entry.updatedAt = Date.now();
+        await kvSet(indexKey, index);
+      }
+    }
+  } catch (err) {
+    console.error('Failed to update artifact index:', err);
+  }
+}
+
 export async function deleteArtifact(uid: string, artifactId: string, filename: string): Promise<void> {
   try {
     await fsDeleteUserFile(uid, 'artifacts/' + artifactId).catch(() => {});

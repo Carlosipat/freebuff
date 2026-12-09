@@ -237,10 +237,17 @@ function MainLayout() {
     actions.closeArtifactPanel();
   }, [actions]);
 
-  const handleSaveArtifact = useCallback((artifact: any, content: string) => {
-    const updated = { ...artifact, content };
+  const handleSaveArtifact = useCallback(async (artifact: any, content: string) => {
+    const updated = { ...artifact, content, updatedAt: Date.now() };
     dispatch({ type: 'SET_ACTIVE_ARTIFACT', artifact: updated });
-    actions.showToast('Artifact updated', 'success');
+    const uid = getUid();
+    try {
+      await artifactService.updateArtifactContent(uid, artifact.id, artifact.filename, content);
+      actions.showToast('Artifact saved', 'success');
+    } catch (e) {
+      console.error('Failed to save artifact:', e);
+      actions.showToast('Failed to save artifact', 'error');
+    }
   }, [actions, dispatch]);
 
   const handleDeleteArtifact = useCallback(async (id: string) => {
