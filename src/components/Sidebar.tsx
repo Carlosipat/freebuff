@@ -369,7 +369,7 @@ export function Sidebar({
               title="New Chat (⌘N)"
             >
               <IconNewChat className="w-[17px] h-[17px] shrink-0 text-accent" />
-              <span className="text-[14px] font-medium">New conversation</span>
+              <span className="text-[14px] font-medium">New Chat</span>
             </button>
             {chats.length === 0 && (
               <div className="px-5 py-8 text-center">
