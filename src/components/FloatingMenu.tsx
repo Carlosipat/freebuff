@@ -18,6 +18,13 @@ interface FloatingMenuProps {
 export function FloatingMenu({ x, y, onClose, children }: FloatingMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
+  // Ignore the synthetic click that follows a long-press so the menu
+  // does not close the instant it opens on touch screens.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => setReady(true), 350);
+    return () => window.clearTimeout(t);
+  }, []);
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -43,7 +50,7 @@ export function FloatingMenu({ x, y, onClose, children }: FloatingMenuProps) {
     <>
       <div
         className="fixed inset-0 z-[900]"
-        onClick={onClose}
+        onClick={() => { if (ready) onClose(); }}
         onContextMenu={(e) => { e.preventDefault(); onClose(); }}
       />
       <div
