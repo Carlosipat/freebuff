@@ -49,7 +49,7 @@ export function Sidebar({
   const renameInputRef = useRef<HTMLInputElement>(null);
   const [chatMenu, setChatMenu] = useState<{ chatId: string; x: number; y: number } | null>(null);
   const pressedChatRef = useRef<string | null>(null);
-  const { handlers: pressHandlers, consume: consumePress } = useLongPress((point) => {
+  const { handlers: pressHandlers, consume: consumePress, firedRef: longPressFiredRef } = useLongPress((point) => {
     const chatId = pressedChatRef.current;
     if (chatId) setChatMenu({ chatId, x: point.x, y: point.y });
   });
@@ -191,6 +191,10 @@ export function Sidebar({
         }}
         onPointerUp={(e) => {
           pressHandlers.onPointerUp(e);
+          if (longPressFiredRef.current) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
           pressedChatRef.current = null;
         }}
         onContextMenu={(e) => {

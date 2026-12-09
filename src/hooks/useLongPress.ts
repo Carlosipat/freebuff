@@ -59,5 +59,6 @@ export function useLongPress(onLongPress: (point: PressPoint) => void, delay = 4
     },
     cancel,
     consume,
+    firedRef: fired,
   };
 }

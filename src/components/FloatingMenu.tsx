@@ -22,7 +22,7 @@ export function FloatingMenu({ x, y, onClose, children }: FloatingMenuProps) {
   // does not close the instant it opens on touch screens.
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const t = window.setTimeout(() => setReady(true), 350);
+    const t = window.setTimeout(() => setReady(true), 800);
     return () => window.clearTimeout(t);
   }, []);
 
