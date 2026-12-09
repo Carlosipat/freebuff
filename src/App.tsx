@@ -513,6 +513,7 @@ function MainLayout() {
             // Sync incognito flag so createSession() skips index when incognito is on
             chatService.setIncognito(state.settings.incognito ?? false);
             const session = await chatService.createSession();
+            actions.loadChats();
             actions.navigate('chat');
             window.dispatchEvent(new CustomEvent('retrai-new-chat', { detail: { sessionId: session.id } }));
             if (window.innerWidth <= 1024) setSidebarOpen(false);
