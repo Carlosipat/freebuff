@@ -1184,7 +1184,10 @@ export function ChatView() {
   }, []);
 
   useEffect(() => {
-    const handler = () => refreshMessages();
+    const handler = () => {
+      setWebSearching(false);
+      refreshMessages();
+    };
     window.addEventListener('retrai-web-sources-updated', handler);
     return () => window.removeEventListener('retrai-web-sources-updated', handler);
   }, [refreshMessages]);
@@ -1571,7 +1574,7 @@ export function ChatView() {
         
         streamingContentRef.current = toolStripped;
         setStreamingContent(toolStripped);
-        setWebSearching(false);
+        // Keep "Searching the web…" visible until search results arrive
         // Detect credentials in streaming response and show toast
         const credentials = detectCredentials(full);
         for (const cred of credentials) {
@@ -1894,7 +1897,7 @@ export function ChatView() {
         stripped = stripJsonToolCalls(stripped);
         streamingContentRef.current = stripped;
         setStreamingContent(stripped);
-        setWebSearching(false);
+        // Keep "Searching the web…" visible until search results arrive
         // Detect credentials in streaming response and show toast
         const credentials = detectCredentials(full);
         for (const cred of credentials) {

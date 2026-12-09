@@ -2461,7 +2461,7 @@ than leaving the query blank.
           _isStreaming = false;
           _abortController = null;
         },
-        onSources: (sources) => { addCollectedSources(sources); },
+        onSources: (sources) => { addCollectedSources(sources); if (sources && sources.length > 0) window.dispatchEvent(new CustomEvent('retrai-web-sources-updated')); },
         reasoningEffort: resolvedEffort,
         webSearch: callbacks.webSearchOn,
         latestNews: callbacks.latestNews ?? callbacks.webSearchOn,
@@ -2611,7 +2611,7 @@ than leaving the query blank.
           // Deliver the original stripped response
           callbacks.onDone?.(toolResponse || '');
         },
-        onSources: (sources) => { addCollectedSources(sources); },
+        onSources: (sources) => { addCollectedSources(sources); if (sources && sources.length > 0) window.dispatchEvent(new CustomEvent('retrai-web-sources-updated')); },
         reasoningEffort: resolvedEffort,
         maxRetries: 1,
         timeoutMs: 60000,
